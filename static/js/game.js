@@ -3,7 +3,8 @@ const inputJoueurEl = document.getElementById('input-joueur');
 const scoreWPMEl = document.getElementById('score-wpm');
 const scoreVie = document.getElementById('score-vie');
 const scoreLevel = document.getElementById('score-level');
-const scoreXp = document.getElementById('score-xp')
+const scoreXp = document.getElementById('score-xp');
+const btnRejouer = document.getElementById('btn-rejouer');
 let vies = 3;
 let premierInput = true;
 let totalCaracteres = 0;
@@ -56,6 +57,25 @@ async function chargerEtatInitial() {
 }
 
 
+function resetJeu(){
+    console.log("Réinitialisation du jeu...");
+
+    vies = 3;
+    premierInput = true;
+    totalCaracteres = 0;
+    indexMotActuel = 0;
+    tempsDebut = 0;
+
+    scoreVie.innerText = vies;
+    scoreWPMEl.innerText = 0;
+
+    inputJoueurEl.disabled = false;
+    btnRejouer.style.display = 'none';
+
+    inputJoueurEl.focus();
+    motSuivant();
+}
+
 
 function motSuivant() {
     if (indexMotActuel < mots.length) {
@@ -73,6 +93,7 @@ function motSuivant() {
         motCibleEl.innerText = "Terminé !";
         inputJoueurEl.value = "";
         inputJoueurEl.disabled = true;
+        btnRejouer.style.display = "block";
     }
 }
 
@@ -103,6 +124,7 @@ function gameOver() {
     motCibleEl.innerText = "Game Over !"
     inputJoueurEl.value = "";
     inputJoueurEl.disabled = true;
+    btnRejouer.style.display = 'block';
     console.log("Vous n'avez plus de vie, game over");
 
 }
@@ -136,6 +158,7 @@ inputJoueurEl.addEventListener('keydown', (event) => {
     }
 });
 
+btnRejouer.addEventListener('click', resetJeu);
 scoreVie.innerText = vies;
 chargerEtatInitial();
 motSuivant();
