@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Typing Quest</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <h1>Typing Quest</h1>
+
+    <div id="stats-display">
+        WPM: <span id="score-wpm">0</span><br>
+        Vie: <span id="score-vie">3</span>
+    </div>
+
+    <div id="game-world">
+        <span id="mot-cible">Bonjour</span>
+    </div>
+
+    <input type="text" id="input-joueur" autofocus>
+
+    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+
+</body>
+</html>
