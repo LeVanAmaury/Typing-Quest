@@ -1,43 +1,129 @@
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
+from flask_login import LoginManager, UserMixin, login_user, logout_user, current_user, login_required
+from flask_wtf import FlaskForm
+from wtforms import StringField, PasswordField, SubmitField
+from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
+from flask_bcrypt import Bcrypt
+import email_validator
 
 app = Flask(__name__)
-
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///game.db'
+app.config['SECRET_KEY'] = 'votre_cle_secrete_ici'
 db = SQLAlchemy(app)
+bcrypt = Bcrypt(app)
+login_manager = LoginManager(app)
+login_manager.login_view = 'login'
 
-class Personnage(db.Model):
+
+@login_manager.user_loader
+def load_user(user_id):
+    return db.session.get(Personnage, int(user_id))
+
+class Personnage(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(60), nullable=False)
     level = db.Column(db.Integer, default=1)
     xp = db.Column(db.Integer, default=0)
     classe_personnage = db.Column(db.String(50), default='Berserker')
 
+    @property
+    def password(self):
+        raise AttributeError('password is not a readable attribute')
+    
+    @password.setter
+    def password(self, password_brut):
+        self.password_hash = bcrypt.generate_password_hash(password_brut).decode('utf-8')
+
+    def check_password(self, password_brut):
+        return bcrypt.check_password_hash(self.password_hash, password_brut)
 
     def __repr__(self):
         return f'<Personnage {self.username} - Lvl {self.level}>'
+    
+class RegisterForm(FlaskForm):
+    username = StringField('Nom d\'utilisateur', validators=[DataRequired(), Length(min=3, max=20)])
+    email = StringField('Email', validators=[DataRequired(), Email()])
+    password = PasswordField('Mot de passe', validators=[DataRequired(), Length(min=6)])
+    confirm_password = PasswordField('Confirmer le mot de passe', validators=[DataRequired(), EqualTo('password')])
+    submit = SubmitField('S\'inscrire')
+
+    def validate_username(self, username):
+        user = Personnage.query.filter_by(username=username.data).first()
+        if user:
+            raise ValidationError('Ce nom d\'utilisateur est déjà pris.')
+            
+    def validate_email(self, email):
+        user = Personnage.query.filter_by(email=email.data).first()
+        if user:
+            raise ValidationError('Cet email est déjà utilisé.')
+        
+class LoginForm(FlaskForm):
+    email = StringField('Email', validators=[DataRequired(), Email()])
+    password = PasswordField('Mot de passe', validators=[DataRequired()])
+    submit = SubmitField('Se connecter')
 
 
 @app.route('/')
+@login_required
 def home():
     return render_template('index.html')
 
 @app.route('/api/get-etat-joueur')
+@login_required
 def get_etat_joueur():
-    joueur = db.session.get(Personnage, 1)
-    if not joueur:
-        print("Création du joueur 1 (Berserker) au chargement")
-        joueur = Personnage(id=1, username='Kevin', level=1, xp=0)
-        db.session.add(joueur)
-        db.session.commit()
+    joueur = current_user
+    db.session.add(joueur) 
+    db.session.commit()
 
     return jsonify({
         'level': joueur.level,
         'xp': joueur.xp
     })
 
+@app.route('/register', methods=['GET','POST'])
+def register():
+    form = RegisterForm()
+
+    if form.validate_on_submit():
+        nouveau_joueur = Personnage(
+            username=form.username.data,
+            email=form.email.data,
+            password=form.password.data
+        )
+        db.session.add(nouveau_joueur)
+        db.session.commit()
+
+        login_user(nouveau_joueur)
+
+        print(f"Nouveau joueur créé : {nouveau_joueur.username}")
+        return redirect(url_for('home'))
+    
+    return render_template('register.html', form=form)
+
+@app.route('/login', methods=['GET','POST'])
+def login():
+    form = LoginForm()
+
+    if form.validate_on_submit():
+        joueur_trouve = Personnage.query.filter_by(email=form.email.data).first()
+        if joueur_trouve and joueur_trouve.check_password(form.password.data):
+            login_user(joueur_trouve)
+            return redirect(url_for('home'))
+        else:
+            flash('Email ou mot de passe incorrect. Veuillez réessayer.', 'danger')
+    return render_template('login.html', form=form)
+
+@app.route('/logout')
+def logout():
+    logout_user()
+    return redirect(url_for('login'))
+
 
 @app.route('/api/submit-score', methods=['POST'])
+@login_required
 def submit_score():
     data = request.json
     wpm_score = data.get('wpm')
@@ -49,10 +135,8 @@ def submit_score():
     xp_gagne = wpm_score * 2
     joueur = db.session.get(Personnage, 1)
 
-    if not joueur:
-        print("Création du joueur 1 (Berserker)")
-        joueur = Personnage(id=1, username='Kevin', level=1, xp=0)
-        db.session.add(joueur)
+    joueur = current_user
+    db.session.add(joueur)
 
     joueur.xp += xp_gagne
 
