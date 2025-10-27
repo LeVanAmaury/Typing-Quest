@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Inscription - Typing Quest</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body style="align-items: center; padding-top: 50px;">
+    <h1>Profil de {{ joueur.username }}</h1>
+
+<h3>Classe : {{ joueur.classe_personnage }}</h3>
+<h3>Niveau : {{ joueur.level }}</h3>
+<h3>XP : {{ joueur.xp }}</h3>
+
+<hr> <h2>Points à dépenser : <span id="display-points">{{ joueur.points_competence }}</span></h2>
+
+<div>
+    <span>Précision : <span id="display-precision">{{ joueur.stat_precision }}</span></span>
+    <button id="btn-precision" class="upgrade-btn">Augmenter (+)</button>
+</div>
+
+<div>
+    <span>Vitesse : <span id="display-vitesse">{{ joueur.stat_vitesse }}</span></span>
+    <button id="btn-vitesse" class="upgrade-btn">Augmenter (+)</button>
+</div>
+
+<div>
+    <span>Endurance : <span id="display-endurance">{{ joueur.stat_endurance }}</span></span>
+    <button id="btn-endurance" class="upgrade-btn">Augmenter (+)</button>
+</div>
+
+<div>
+    <span>Focus : <span id="display-focus">{{ joueur.stat_focus }}</span></span>
+    <button id="btn-focus" class="upgrade-btn">Augmenter (+)</button>
+</div>
+
+<script src="{{ url_for('static', filename='js/profil.js') }}" defer></script>
+
+<br>
+<a href="{{ url_for('home') }}">Retour au jeu</a>
+
+</body>
+</html>

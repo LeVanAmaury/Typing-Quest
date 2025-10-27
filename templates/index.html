@@ -11,30 +11,47 @@
     
     <h1>Typing Quest</h1>
 
-    <div id="stats-display">
-        <span>
-            Level: <span id="score-level">1</span><br>
-        </span>
-        <span>
-            XP: <span id="score-xp">0</span><br>
-        </span>
-        
-        <span>
-            WPM: <span id="score-wpm">0</span><br>
-        </span>
-        <span>
-            Vie: <span id="score-vie">3</span><br>
-        </span>
+    <div id="dungeon-selection">
+        <h2>Choisissez votre donjon</h2>
+
+        <button id="btn-donjon-simple" class="donjon-btn">
+            Forêt Facile (Mots simples)
+        </button>
+
+        <button id="btn-donjon-ponctuation" class="donjon-btn" disabled>
+            Grotte de Ponctuation (Niv. 2 Focus requis)
+        </button>
+
+        <button id="btn-donjon-chiffres" class="donjon-btn" disabled>
+            Volcan des Chiffres (Niv. 5 Focus requis)
+        </button>
     </div>
 
-    <div id="game-world">
-        <span id="mot-cible">Bonjour</span>
+    <div id="game-container" style="display: none;">
+        <div id="stats-display">
+            <span>
+                Level: <span id="score-level">1</span><br>
+            </span>
+            <span>
+                XP: <span id="score-xp">0</span><br>
+            </span>
+            
+            <span>
+                WPM: <span id="score-wpm">0</span><br>
+            </span>
+            <span>
+                Vie: <span id="score-vie">3</span><br>
+            </span>
+        </div>
+
+        <div id="game-world">
+            <span id="mot-cible">Bonjour</span>
+        </div>
+
+        <input type="text" id="input-joueur" autofocus>
+
+        <button id="btn-rejouer" style="display: none;">Rejouer le donjon</button>
     </div>
-
-    <input type="text" id="input-joueur" autofocus>
-
-    <button id="btn-rejouer" style="display: none;">Rejouer le donjon</button>
-
     <script src="{{ url_for('static', filename='js/game.js') }}"></script>
 
 </body>

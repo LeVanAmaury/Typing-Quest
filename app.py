@@ -6,6 +6,7 @@ from wtforms import StringField, PasswordField, SubmitField
 from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
 from flask_bcrypt import Bcrypt
 import email_validator
+from wtforms import StringField, PasswordField, SubmitField, SelectField
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///game.db'
@@ -27,6 +28,13 @@ class Personnage(db.Model, UserMixin):
     password_hash = db.Column(db.String(60), nullable=False)
     level = db.Column(db.Integer, default=1)
     xp = db.Column(db.Integer, default=0)
+    points_competence = db.Column(db.Integer, default=0)
+
+    stat_precision = db.Column(db.Integer, default=0)
+    stat_vitesse = db.Column(db.Integer, default=0)
+    stat_endurance = db.Column(db.Integer, default=0)
+    stat_focus = db.Column(db.Integer, default=0)
+    
     classe_personnage = db.Column(db.String(50), default='Berserker')
 
     @property
@@ -48,6 +56,14 @@ class RegisterForm(FlaskForm):
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Mot de passe', validators=[DataRequired(), Length(min=6)])
     confirm_password = PasswordField('Confirmer le mot de passe', validators=[DataRequired(), EqualTo('password')])
+    classe_personnage = SelectField('Classe',
+                                    choices=[
+                                        ('Berserker', 'Berserker (Bonus d\'XP)'),
+                                        ('Tank', 'Tank (Bonus de Vies)'),
+                                        ('Mage', 'Mage (Focus amélioré)')
+                                    ],
+                                    validators=[DataRequired()]
+                                    )
     submit = SubmitField('S\'inscrire')
 
     def validate_username(self, username):
@@ -75,12 +91,21 @@ def home():
 @login_required
 def get_etat_joueur():
     joueur = current_user
-    db.session.add(joueur) 
-    db.session.commit()
 
+    vies_de_depart = 3 + joueur.stat_endurance
+    if joueur.classe_personnage == 'Tank':
+        vies_de_depart += 2
     return jsonify({
         'level': joueur.level,
-        'xp': joueur.xp
+        'xp': joueur.xp,
+        'vies_initiales': vies_de_depart,
+        'classe': joueur.classe_personnage,
+        'stats': {
+            'precision': joueur.stat_precision,
+            'vitesse': joueur.stat_vitesse,
+            'endurance': joueur.stat_endurance,
+            'focus': joueur.stat_focus
+        }
     })
 
 @app.route('/register', methods=['GET','POST'])
@@ -91,7 +116,8 @@ def register():
         nouveau_joueur = Personnage(
             username=form.username.data,
             email=form.email.data,
-            password=form.password.data
+            password=form.password.data,
+            classe_personnage=form.classe_personnage.data
         )
         db.session.add(nouveau_joueur)
         db.session.commit()
@@ -132,18 +158,18 @@ def submit_score():
     print(f"WPM: {wpm_score}")
     print("-----------------------------")
 
-    xp_gagne = wpm_score * 2
-    joueur = db.session.get(Personnage, 1)
-
     joueur = current_user
-    db.session.add(joueur)
-
+    multiplicateur_xp = 2 + (joueur.stat_vitesse * 0.1)
+    if joueur.classe_personnage == 'Berserker':
+        multiplicateur_xp += 0.5
+    xp_gagne = int(wpm_score * multiplicateur_xp)
     joueur.xp += xp_gagne
 
     xp_necessaire_prochain_niveau = joueur.level * 100
     if joueur.xp >= xp_necessaire_prochain_niveau:
         joueur.level += 1
         joueur.xp -= xp_necessaire_prochain_niveau
+        joueur.points_competence += 1
         print(f"MONTÉE DE NIVEAU ! Le joueur est maintenant niveau {joueur.level}")
 
     db.session.commit()
@@ -157,6 +183,41 @@ def submit_score():
         'nouveau_level': joueur.level,
         'nouveau_xp': joueur.xp
     })
+
+@app.route('/profil')
+@login_required
+def profil():
+    return render_template('profil.html', joueur=current_user)
+
+@app.route('/api/upgrade-skill', methods=['POST'])
+@login_required
+def upgrade_skill():
+    data = request.json
+    skill_name = data.get('skill')
+    joueur = current_user
+    if joueur.points_competence > 0:
+        if skill_name == 'precision':
+            joueur.stat_precision += 1
+
+        elif skill_name == 'vitesse':
+            joueur.stat_vitesse += 1
+        elif skill_name == 'endurance':
+            joueur.stat_endurance += 1
+        elif skill_name == 'focus':
+            joueur.stat_focus += 1
+        joueur.points_competence -= 1
+        db.session.commit()
+        return jsonify({
+            'status': 'success',
+            'nouveau_points': joueur.points_competence,
+            'stat_name': skill_name,
+            'stat_value': getattr(joueur, f'stat_{skill_name}')
+        })
+    else:
+        return jsonify({
+            'status': 'error',
+            'message': 'Pas assez de points !'
+        }), 400
 
 if __name__ == '__main__' :
     app.run(debug=True)

@@ -5,12 +5,30 @@ const scoreVie = document.getElementById('score-vie');
 const scoreLevel = document.getElementById('score-level');
 const scoreXp = document.getElementById('score-xp');
 const btnRejouer = document.getElementById('btn-rejouer');
+const gameContainer = document.getElementById('game-container');
+const dungeonSelection = document.getElementById('dungeon-selection');
+const btnDonjonSimple = document.getElementById('btn-donjon-simple');
+const btnDonjonPonctuation = document.getElementById('btn-donjon-ponctuation');
+const btnDonjonChiffres = document.getElementById('btn-donjon-chiffres');
 let vies = 3;
+let viesInitiales = 3;
+let statsJoueur = {
+    precision: 0,
+    vitesse: 0,
+    endurance: 0,
+    focus: 0
+}
 let premierInput = true;
 let totalCaracteres = 0;
 let tempsDebut = 0;
 
-const mots = ['Bonjour', 'monde', 'ceci', 'est', 'un', 'test', 'Python', 'Flask'];
+const listesDeMots = {
+    simple: ['bonjour', 'monde', 'ceci', 'est', 'un', 'test', 'python', 'flask', 'rapide', 'clavier'],
+    ponctuation: ['bonjour,', 'comment', 'allez-vous', '?', 'c\'est', 'un', 'test', '!', 'Flask:Python', 'super.'],
+    chiffres: ['test', '123', 'année', '2025', 'code', '42', 'chiffre', '7', '8', '9']
+};
+let mots = [];
+
 let indexMotActuel = 0; 
 
 async function envoyerScoreAuBackend(scoreFinal) {
@@ -48,8 +66,28 @@ async function chargerEtatInitial() {
         const data = await response.json();
         scoreLevel.innerText = data.level;
         scoreXp.innerText = data.xp;
+        statsJoueur = data.stats;
+        viesInitiales = data.vies_initiales;
+        vies = viesInitiales;
+        scoreVie.innerText = vies;
+        statsJoueur.classe = data.classe;
+        let focusRequisPonctuation = 2;
+        let focusRequisChiffres = 5;
 
-        console.log(`État chargé: Level ${data.level}, XP ${data.xp}`);
+        if (statsJoueur.classe == 'Mage') {
+            console.log("Passif Mage : Prérequis Focus réduits !");
+            focusRequisPonctuation = 1;
+            focusRequisChiffres = 3;
+        }
+        if (statsJoueur.focus >= focusRequisPonctuation) {
+            btnDonjonPonctuation.disabled = false;
+            btnDonjonPonctuation.innerText = `Grotte de Ponctuation (Niv. ${focusRequisPonctuation} Focus requis)`;
+        }
+        if (statsJoueur.focus >= focusRequisChiffres) {
+            btnDonjonChiffres.disabled = false;
+            btnDonjonChiffres.innerText = `Volcan des Chiffres (Niv. ${focusRequisChiffres} Focus requis)`;
+        }
+        console.log(`État chargé: Level ${data.level}, Stats:`, statsJoueur);
 
     } catch(error) {
         console.error("Impossible de charger l'état du joueur:", error);
@@ -58,23 +96,30 @@ async function chargerEtatInitial() {
 
 
 function resetJeu(){
-    console.log("Réinitialisation du jeu...");
+    console.log("Retour au sélecteur de donjon...");
 
-    vies = 3;
+    gameContainer.style.display = 'none';
+    btnRejouer.style.display = 'none';
+    dungeonSelection.style.display = 'block';
+    vies = viesInitiales;
     premierInput = true;
     totalCaracteres = 0;
     indexMotActuel = 0;
     tempsDebut = 0;
-
     scoreVie.innerText = vies;
     scoreWPMEl.innerText = 0;
+}
 
+function startGame(nomListe) {
+    console.log("Lancement du donjon:", nomListe);
+    mots = listesDeMots[nomListe];
+    dungeonSelection.style.display = 'none';
+    gameContainer.style.display = 'flex';
     inputJoueurEl.disabled = false;
-    btnRejouer.style.display = 'none';
-
     inputJoueurEl.focus();
     motSuivant();
 }
+
 
 
 function motSuivant() {
@@ -143,22 +188,28 @@ inputJoueurEl.addEventListener('keydown', (event) => {
             indexMotActuel++;
             motSuivant();
         } else {
-            vies--;
-            scoreVie.innerText = vies;
+            let penalite = 1.0 - (statsJoueur.precision * 0.1);
+            if (penalite < 0.1){
+                penalite = 0.1;
+            }
+
+            vies -= penalite;
+            scoreVie.innerText = Math.ceil(vies);
             inputJoueurEl.classList.add('shake');
             setTimeout(() => {
                 inputJoueurEl.classList.remove('shake');
             }, 300);
-            if (vies === 0) {
+            if (vies <= 0) {
                 gameOver();
             } else {
-                console.log("Mot incorrect, validation refusée.");
+                console.log("Mot incorrect, pénalité réduite:", penalite);
             }
         }
     }
 });
-
+btnDonjonSimple.addEventListener('click', () => {startGame('simple');});
+btnDonjonPonctuation.addEventListener('click', () => {startGame('ponctuation')});
+btnDonjonChiffres.addEventListener('click', () => {startGame('chiffres')});
 btnRejouer.addEventListener('click', resetJeu);
 scoreVie.innerText = vies;
 chargerEtatInitial();
-motSuivant();
