@@ -57,3 +57,38 @@ async function upgradeSkill(skillName) {
         console.error("Erreur lors de l'upgrade:", error);
     }
 }
+
+// --- AJOUTEZ CE BLOC À LA FIN DE profil.js ---
+
+// 1. On attrape TOUS les boutons qui ont la classe 'equip-btn'
+const equipButtons = document.querySelectorAll('.equip-btn');
+
+// 2. On boucle sur chaque bouton trouvé
+equipButtons.forEach(button => {
+    // 3. On ajoute un écouteur de clic
+    button.addEventListener('click', () => {
+        // 4. On récupère l'ID stocké dans 'data-item-id'
+        const itemId = button.dataset.itemId; 
+        equipItem(itemId); // On appelle la fonction pour équiper
+    });
+});
+
+async function equipItem(itemId) {
+    try {
+        const response = await fetch('/api/equip-item', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 'item_id': itemId })
+        });
+
+        const resultat = await response.json();
+
+        if (resultat.status === 'success') {
+            alert('Thème équipé ! (Rafraîchissez la page du jeu pour voir le changement)');
+        } else {
+            alert(resultat.message);
+        }
+    } catch (error) {
+        console.error("Erreur lors de l'équipement:", error);
+    }
+}

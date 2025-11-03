@@ -37,6 +37,31 @@
 <script src="{{ url_for('static', filename='js/profil.js') }}" defer></script>
 
 <br>
+
+<hr> <h2>Inventaire</h2>
+
+{% if joueur.items_possedes.count() > 0 %}
+    
+    <ul>
+        {% for item in joueur.items_possedes %}
+            <li>
+                <strong>{{ item.nom }}</strong> (Type: {{ item.type_item }})
+
+                {% if item.type_item == 'theme_fond' %}
+
+                    <button class="equip-btn" data-item-id="{{ item.id }}">
+                        Équiper
+                    </button>
+
+                {% endif %}
+            </li>
+        {% endfor %}
+
+{% else %}
+    <p>Votre inventaire est vide. Jouez aux donjons pour trouver du loot !</p>
+
+{% endif %}
+
 <a href="{{ url_for('home') }}">Retour au jeu</a>
 
 </body>
