@@ -39,10 +39,11 @@ class Personnage(db.Model, UserMixin):
     stat_vitesse = db.Column(db.Integer, default=0)
     stat_endurance = db.Column(db.Integer, default=0)
     stat_focus = db.Column(db.Integer, default=0)
-    
     classe_personnage = db.Column(db.String(50), default='Berserker')
-
     theme_equipe = db.Column(db.String(50), nullable=True, default=None)
+
+    items_possedes = db.relationship('Item', secondary=inventaire,
+                                     backref=db.backref('joueurs_ayant_termine', lazy='dynamic'), lazy='dynamic')
 
     items_possedes = db.relationship('Item', secondary=inventaire,
         backref=db.backref('proprietaires', lazy='dynamic'), lazy='dynamic')
@@ -69,6 +70,23 @@ class Item(db.Model):
 
     def __repr__(self):
         return f'<Item {self.nom}>'
+    
+
+quete_joueur = db.Table('quete_joueur',
+                        db.Column('personnage_id', db.Integer, db.ForeignKey('personnage.id'), primary_key=True),
+                        db.Column('quete_id', db.Integer, db.ForeignKey('quete.id'), primary_key=True)
+                        )
+
+class Quete(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nom = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.String(300))
+    xp_donnee = db.Column(db.Integer, default=50)
+    niveau_requis = db.Column(db.Integer, default=1)
+    mots_cles = db.Column(db.Text) 
+
+    def __repr__(self):
+        return f'<Quete {self.nom}>'
 
 
 class RegisterForm(FlaskForm):
@@ -105,7 +123,8 @@ class LoginForm(FlaskForm):
 @app.route('/')
 @login_required
 def home():
-    return render_template('index.html')
+    theme = current_user.theme_equipe
+    return render_template('index.html', theme_equipe = theme)
 
 @app.route('/register', methods=['GET','POST'])
 def register():
@@ -161,6 +180,7 @@ def get_etat_joueur():
         'xp': joueur.xp,
         'vies_initiales': vies_de_depart,
         'classe': joueur.classe_personnage,
+        'theme_equipe': joueur.theme_equipe,
         'stats': {
             'precision': joueur.stat_precision,
             'vitesse': joueur.stat_vitesse,
@@ -198,7 +218,7 @@ def submit_score():
     print(f"Stats mises à jour pour {joueur.username}: Lvl {joueur.level}, XP {joueur.xp}")
 
     nom_item_gagne = None 
-    if random.randint(1, 1) == 1:
+    if random.randint(1, 4) == 1:
         print("Jet de loot réussi ! Tentative de don d'item...")
         
         tous_les_items = Item.query.all()
@@ -276,7 +296,11 @@ def equip_item():
     return jsonify({'status': 'error', 'message': 'Cet item n\'est pas équipable.'})
 
 
-
+@app.route('/training')
+@login_required
+def training():
+    # On passe le thème, comme pour la page d'accueil
+    return render_template('training.html', theme_equipe=current_user.theme_equipe)
 
 
 
@@ -293,6 +317,28 @@ if __name__ == '__main__':
                 db.session.add_all([theme_volcan, theme_grotte, titre_rapide])
                 db.session.commit()
                 print("Items créés.")
+            if Quete.query.count() == 0:
+                print("Création des quêtes de base...")
+
+                quete_forgeron = Quete(
+                    nom='Aider le Forgeron',
+                    description='Le forgeron a besoin d\'aide pour sa forge. Il faut taper vite !',
+                    xp_donnee=75,
+                    niveau_requis=1,
+                    mots_cles='forge,feu,fer,chaud,marteau,enclume,taper,vite,rouge'
+                )
+
+                quete_bibliotheque = Quete(
+                    nom='Le Parchemin Ancien',
+                    description='Aidez l\'archiviste à déchiffrer un vieux parchemin plein de ponctuation.',
+                    xp_donnee=120,
+                    niveau_requis=2,
+                    mots_cles='il,était,une,fois.,le,roi,dit:,"Silence!",la,reine;elle,répondit.'
+                )
+
+                db.session.add_all([quete_forgeron, quete_bibliotheque])
+                db.session.commit()
+                print("Quêtes créées.")
         except Exception as e:
             print("Base de données en cours de création...")
     app.run(debug=True)

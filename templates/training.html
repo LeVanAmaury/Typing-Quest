@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Typing Quest</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{{ theme_equipe }}">
+    <a href="{{ url_for('logout')}}">Se déconnecter</a>
+    
+    <a href="{{ url_for('profil') }}">Profil</a>
+
+    <h1>Typing Quest</h1>
+
+    <div id="dungeon-selection">
+        <h2>Mode Entraînement</h2>
+    </div>
+
+    <div id="game-container" style="display: none;">
+
+        <div id="game-world">
+            <span id="mot-cible">Bonjour</span>
+        </div>
+
+        <input type="text" id="input-joueur" autofocus>
+
+        <br>
+
+        <a href="{{ url_for('home') }}">Retour à la page d'accueil</a>
+    </div>
+    <script src="{{ url_for('static', filename='js/training.js') }}"></script>
+
+</body>
+</html>

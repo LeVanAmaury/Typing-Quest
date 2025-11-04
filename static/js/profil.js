@@ -84,7 +84,7 @@ async function equipItem(itemId) {
         const resultat = await response.json();
 
         if (resultat.status === 'success') {
-            alert('Thème équipé ! (Rafraîchissez la page du jeu pour voir le changement)');
+            alert('Thème équipé !');
         } else {
             alert(resultat.message);
         }

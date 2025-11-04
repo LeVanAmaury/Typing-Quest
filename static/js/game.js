@@ -73,6 +73,14 @@ async function chargerEtatInitial() {
         const response = await fetch('/api/get-etat-joueur');
         const data = await response.json();
         
+        const theme = data.theme_equipe;
+
+        if (theme) {
+            document.body.classList.add(data.theme);
+        } else {
+            document.body.className = "";
+        }
+
         scoreLevel.innerText = data.level;
         scoreXp.innerText = data.xp;
         statsJoueur = data.stats;

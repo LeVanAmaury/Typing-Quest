@@ -59,3 +59,34 @@ input-joueur {
     margin: 10px;
     font-size: 1.1em;
 }
+
+body.theme-volcan {
+    background-color: #2a0800;
+    color: #ffc2a8;
+}
+
+.theme-volcan #stats-display {
+    color: #ff8c00;
+}
+
+.theme-volcan #input-joueur {
+    border-color: #ff4500;
+    background-color: #5c1c0a;
+    color: #ffffff;
+}
+
+/* Thème Grotte */
+body.theme-grotte {
+    background-color: #1a1a2e;
+    color: #e0e0ff;
+}
+
+.theme-grotte #stats-display {
+    color: #7f7fff;
+}
+
+.theme-grotte #input-joueur {
+    border-color: #a0a0ff;
+    background-color: #2e2e50;
+    color: #ffffff;
+}
