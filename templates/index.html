@@ -2,67 +2,38 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Typing Quest</title>
+    <title>Typing Quest - Hub</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="{{ theme_equipe }}">
-    <a href="{{ url_for('logout')}}">Se déconnecter</a>
 
-    <a href="{{ url_for('profil') }}">Profil</a>
+    <div class="nav-links">
+        <a href="{{ url_for('profil') }}">Profil</a>
+        <a href="{{ url_for('logout')}}">Se déconnecter</a>
+    </div>
 
-    
     <h1>Typing Quest</h1>
+    <p>Bienvenue, {{ current_user.username }}. Choisissez votre mode de jeu.</p>
 
-    <div id="dungeon-selection">
-        <h2>Choisissez votre donjon</h2>
+    <div class="hub-navigation">
 
-        <button id="btn-donjon-simple" class="donjon-btn">
-            Forêt Facile (Mots simples)
-        </button>
+        <a href="{{ url_for('quests') }}" class="nav-link-btn">
+            Mode Quête (Histoire)
+        </a>
 
-        <button id="btn-donjon-ponctuation" class="donjon-btn" disabled>
-            Grotte de Ponctuation (Niv. 2 Focus requis)
-        </button>
+        <a href="{{ url_for('dungeons') }}" class="nav-link-btn">
+            Mode Donjon (Farm XP & Loot)
+        </a>
 
-        <button id="btn-donjon-chiffres" class="donjon-btn" disabled>
-            Volcan des Chiffres (Niv. 5 Focus requis)
-        </button>
-        
-        <a href="{{ url_for('training') }}" style="text-align: center; display: block; margin-bottom: 20px;">   --- Aller au Mode Entraînement ---  </a>
+        <a href="#" class="nav-link-btn" style="background-color: #555; border-color: #777;">
+            Mode Boss (Bientôt disponible)
+        </a>
+
+        <a href="{{ url_for('training') }}" class="nav-link-btn">
+            Mode Entraînement (Pratique)
+        </a>
 
     </div>
 
-    <div id="game-container" style="display: none;">
-        <div id="stats-display">
-            <span>
-                Level: <span id="score-level">1</span><br>
-            </span>
-            <span>
-                XP: <span id="score-xp">0</span><br>
-            </span>
-            
-            <span>
-                WPM: <span id="score-wpm">0</span><br>
-            </span>
-            <span>
-                Vie: <span id="score-vie">3</span><br>
-            </span>
-        </div>
-
-        <div id="game-world">
-            <span id="mot-cible">Bonjour</span>
-        </div>
-
-        <input type="text" id="input-joueur" autofocus>
-
-        <br>
-
-        <a href="{{ url_for('home') }}">Retour au menu</a>
-
-        <button id="btn-rejouer" style="display: none;">Rejouer le donjon</button>
-    </div>
-    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
-
-</body>
+    </body>
 </html>

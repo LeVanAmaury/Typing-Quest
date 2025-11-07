@@ -156,7 +156,7 @@ function motSuivant() {
     if (indexMotActuel < mots.length) {
         motCibleEl.innerText = mots[indexMotActuel];
         inputJoueurEl.value = "";
-        inputJoueurEl.style.backgroundColor = "white";
+        inputJoueurEl.classList.remove('error');
     } else {
         let tempsFin = new Date();
         let totalTemps = (((tempsFin - tempsDebut)/1000)/60);
@@ -187,9 +187,9 @@ inputJoueurEl.addEventListener('input', () => {
 
     const tapeSansEspace = tape.trim(); 
     if (cible.startsWith(tapeSansEspace)) {
-        inputJoueurEl.style.backgroundColor = "white";
+        inputJoueurEl.classList.remove('error');
     } else {
-        inputJoueurEl.style.backgroundColor = "red";
+        inputJoueurEl.classList.add('error');
     }
 });
 

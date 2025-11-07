@@ -48,11 +48,15 @@
                 <strong>{{ item.nom }}</strong> (Type: {{ item.type_item }})
 
                 {% if item.type_item == 'theme_fond' %}
+                    <button class="equip-btn" data-item-id="{{ item.id }}" data-item-valeur="{{ item.valeur }}">
 
-                    <button class="equip-btn" data-item-id="{{ item.id }}">
-                        Équiper
+                        {% if joueur.theme_equipe == item.valeur %}
+                            Déséquiper
+                        {% else %}
+                            Équiper
+                        {% endif %}
+
                     </button>
-
                 {% endif %}
             </li>
         {% endfor %}

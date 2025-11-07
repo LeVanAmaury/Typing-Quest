@@ -13,23 +13,66 @@ body {
     margin: 20px;
 }
 
-input-joueur {
+/* * =============================================
+ * --- NOUVELLE GESTION DE L'INPUT (Corrigée) ---
+ * =============================================
+*/
+
+/* 1. Style de base (pas de couleurs ici) */
+#input-joueur {
     font-size: 1.5em;
     padding: 10px;
     border: 2px solid #ccc;
     border-radius: 5px;
 }
 
-#stats-display {
-    font-size: 1.5em;
-    color: #ffd700; /* Un peu d'or */
-    margin-bottom: 20px;
+/* 2. État par défaut (sans thème, sans erreur) */
+#input-joueur {
+    background-color: white;
+    color: #333;
 }
 
-/* * 1. On définit l'animation "shake"
- * On utilise @keyframes pour décrire les étapes.
- * "transform: translateX(Xpx)" déplace l'élément horizontalement.
- */
+/* 3. État d'erreur (sans thème) */
+#input-joueur.error {
+    background-color: #ffcccc; /* Rouge clair */
+    border-color: #cc0000;
+}
+
+/* 4. Thème Grotte (Correct) */
+.theme-grotte #input-joueur {
+    background-color: #2e2e50;
+    color: #ffffff;
+    border-color: #a0a0ff;
+}
+
+/* 5. Thème Grotte (Erreur) */
+.theme-grotte #input-joueur.error {
+    background-color: #5c1c0a; /* Rouge foncé */
+    border-color: #ff4500;
+}
+
+/* 6. Thème Volcan (Correct) */
+.theme-volcan #input-joueur {
+    border-color: #ff4500; 
+    background-color: #5c1c0a; 
+    color: #ffffff; 
+}
+
+/* 7. Thème Volcan (Erreur) */
+.theme-volcan #input-joueur.error {
+    background-color: #fdd; /* Rouge clair */
+    border-color: red;
+}
+
+/* ============================================= */
+/* --- Autres Styles --- */
+/* ============================================= */
+
+#stats-display {
+    font-size: 1.5em;
+    color: #ffd700;
+    margin-bottom: 20px;
+}
 @keyframes shake {
   0%, 100% {
     transform: translateX(0);
@@ -52,41 +95,155 @@ input-joueur {
     align-items: center;
     width: 100%;
 }
+/* ============================================= */
+/* --- Styles des Boutons de Donjon (Leçon 28) --- */
+/* ============================================= */
 .donjon-btn {
+    display: block; /* Chaque bouton sur sa propre ligne */
+    width: 300px;
+    padding: 15px 20px; /* Plus de padding pour un look plus grand */
+    margin: 10px auto; /* Centrer les boutons horizontalement */
+    font-size: 1.2em; /* Plus grande taille de texte */
+    font-weight: bold; /* Texte en gras */
+    text-align: center;
+    text-decoration: none; /* Pas de soulignement */
+
+    /* Couleurs et bordures de base */
+    background-color: #ffd700; /* Jaune doré */
+    color: #333; /* Texte sombre */
+    border: 2px solid #ccaa00; /* Bordure jaune plus foncée */
+    border-radius: 8px; /* Coins légèrement arrondis */
+    cursor: pointer; /* Indique que c'est cliquable */
+
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease; /* Transitions douces */
+
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); /* Ombre légère pour la profondeur */
+}
+
+/* Style au survol (quand la souris passe dessus) */
+.donjon-btn:hover {
+    background-color: #ffec8a; /* Jaune plus clair au survol */
+    border-color: #e0bb00;
+    transform: translateY(-2px); /* Léger soulèvement */
+    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4); /* Ombre plus prononcée */
+}
+
+/* Style quand le bouton est cliqué */
+.donjon-btn:active {
+    background-color: #ccaa00; /* Jaune plus foncé au clic */
+    border-color: #aa8800;
+    transform: translateY(0); /* Revient à sa position normale */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); /* Ombre réduite */
+}
+
+/* Style pour les boutons désactivés */
+.donjon-btn[disabled] {
+    background-color: #555; /* Gris foncé */
+    color: #aaa; /* Texte gris clair */
+    border-color: #777; /* Bordure grise */
+    cursor: not-allowed; /* Curseur "interdit" */
+    box-shadow: none; /* Pas d'ombre */
+    transform: none; /* Pas d'effet au survol/clic */
+}
+
+/* --- Thèmes (Partie 2 : Reste de la page) --- */
+body.theme-volcan {
+    background-color: #2a0800; 
+    color: #ffc2a8; 
+}
+
+.theme-volcan #stats-display,
+.theme-volcan h1,
+.theme-volcan h3 {
+    color: #ff8c00; 
+}
+
+body.theme-grotte {
+    background-color: #1a1a2e; 
+    color: #e0e0ff; 
+}
+
+.theme-grotte #stats-display,
+.theme-grotte h1,
+.theme-grotte h3 {
+    color: #7f7fff; 
+}
+
+/* --- Navigation --- */
+.nav-link-btn {
     display: block;
     width: 300px;
     padding: 10px;
     margin: 10px;
     font-size: 1.1em;
+    text-align: center;
+    color: #ffd700;
+    text-decoration: none;
+    border: 1px solid #ffd700;
+    border-radius: 5px;
+}
+.nav-link-btn:hover {
+    background-color: #444;
 }
 
-body.theme-volcan {
-    background-color: #2a0800;
-    color: #ffc2a8;
+.nav-links {
+    position: absolute;
+    top: 15px;
+    right: 20px;
+    font-size: 1.1em;
+}
+.nav-links a {
+    color: #ffd700;
+    text-decoration: none;
+    margin-left: 20px;
+}
+.nav-links a:hover {
+    text-decoration: underline;
 }
 
-.theme-volcan #stats-display {
-    color: #ff8c00;
+/* --- Page de Quêtes --- */
+.quest-list {
+    width: 90%;
+    max-width: 600px;
 }
 
-.theme-volcan #input-joueur {
-    border-color: #ff4500;
-    background-color: #5c1c0a;
-    color: #ffffff;
+.quest-item {
+    background-color: #444;
+    border: 1px solid #555;
+    border-radius: 5px;
+    padding: 15px;
+    margin-bottom: 15px;
 }
 
-/* Thème Grotte */
-body.theme-grotte {
-    background-color: #1a1a2e;
-    color: #e0e0ff;
+.quest-item h3 {
+    margin-top: 0;
+    color: #ffd700;
 }
 
-.theme-grotte #stats-display {
-    color: #7f7fff;
+.quest-item a {
+    display: inline-block;
+    background-color: #ffd700;
+    color: #333;
+    text-decoration: none;
+    padding: 8px 12px;
+    border-radius: 3px;
+    border: none;
+    font-weight: bold;
+}
+.quest-item a:hover {
+    background-color: #ffec8a;
 }
 
-.theme-grotte #input-joueur {
-    border-color: #a0a0ff;
-    background-color: #2e2e50;
-    color: #ffffff;
+.quest-item button[disabled] {
+    background-color: #666;
+    color: #aaa;
+    padding: 8px 12px;
+    border-radius: 3px;
+    border: none;
+}
+
+.hub-navigation {
+    width: 90%;
+    max-width: 400px;
+    margin-top: 20px;
 }

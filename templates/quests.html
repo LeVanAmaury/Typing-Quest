@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Quests</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <h1>Tableau des Quêtes</h1>
+
+<body class="{{ theme_equipe }}">
+    <div class="nav-links">
+        <a href="{{ url_for('profil') }}">Profil</a>
+        <a href="{{ url_for('logout')}}">Se déconnecter</a>
+    </div>
+<hr>
+
+<div class="quest-list">
+
+    {% for quete in all_quests %}
+        <div class="quest-item">
+
+            <h3>{{ quete.nom }} (Niv. {{ quete.niveau_requis }})</h3>
+            <p>{{ quete.description }}</p>
+            <p><strong>Récompense :</strong> {{ quete.xp_donnee }} XP</p>
+
+            {% if quete.id in completed_quests_ids %}
+
+                <button disabled>Terminée</button>
+
+            {% else %}
+
+                {% if current_user.level >= quete.niveau_requis %}
+                    <a href="{{ url_for('play_quest', quete_id=quete.id) }}">Commencer</a> 
+                {% else %}
+                    <button disabled>Niveau {{ quete.niveau_requis }} requis</button>
+                {% endif %}
+
+            {% endif %}
+
+        </div>
+        <hr>
+    {% endfor %} </div>
+    
+</body>
+</html>

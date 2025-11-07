@@ -42,7 +42,7 @@ function motSuivant() {
     
     motCibleEl.innerText = mots[indexMotActuel];
     inputJoueurEl.value = "";
-    inputJoueurEl.style.backgroundColor = "white";
+    inputJoueurEl.classList.remove('error');
     
 }
 

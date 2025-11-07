@@ -7,9 +7,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="{{ theme_equipe }}">
-    <a href="{{ url_for('logout')}}">Se déconnecter</a>
     
-    <a href="{{ url_for('profil') }}">Profil</a>
+    <body class="{{ theme_equipe }}">
+        <div class="nav-links">
+            <a href="{{ url_for('profil') }}">Profil</a>
+            <a href="{{ url_for('logout')}}">Se déconnecter</a>
+        </div>
 
     <h1>Typing Quest</h1>
 

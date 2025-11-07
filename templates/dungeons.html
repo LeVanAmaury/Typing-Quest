@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Donjons</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{{ theme_equipe }}">
+    
+    <div class="nav-links">
+        <a href="{{ url_for('home') }}">Retour au Hub</a>
+        <a href="{{ url_for('profil') }}">Profil</a>
+    </div>
+    
+    <h1>Donjons de Loot</h1>
+    <p>Farmez ici pour trouver des items et de l'XP.</p>
+    
+    <div id="dungeon-selection">
+        <button id="btn-donjon-simple" class="donjon-btn">
+            Forêt Facile (Mots simples)
+        </button>
+        
+        <button id="btn-donjon-ponctuation" class="donjon-btn" disabled>
+            Grotte de Ponctuation (Niv. 2 Focus requis)
+        </button>
+        
+        <button id="btn-donjon-chiffres" class="donjon-btn" disabled>
+            Volcan des Chiffres (Niv. 5 Focus requis)
+        </button>
+    </div>
+
+    <div id="game-container" style="display: none;">
+        
+        <div id="stats-display">
+            <span>
+                Level: <span id="score-level">1</span>
+            </span>
+            <span>
+                XP: <span id="score-xp">0</span>
+            </span>
+            <span>
+                WPM: <span id="score-wpm">0</span>
+            </span>
+            <span>
+                Vie: <span id="score-vie">3</span>
+            </span>
+        </div>
+
+        <div id="game-world">
+            <span id="mot-cible">Chargement...</span>
+        </div>
+
+        <input type="text" id="input-joueur" autofocus>
+
+        <button id="btn-rejouer" style="display: none;">Changer de donjon</button>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+
+</body>
+</html>

@@ -58,18 +58,12 @@ async function upgradeSkill(skillName) {
     }
 }
 
-// --- AJOUTEZ CE BLOC À LA FIN DE profil.js ---
-
-// 1. On attrape TOUS les boutons qui ont la classe 'equip-btn'
 const equipButtons = document.querySelectorAll('.equip-btn');
 
-// 2. On boucle sur chaque bouton trouvé
 equipButtons.forEach(button => {
-    // 3. On ajoute un écouteur de clic
     button.addEventListener('click', () => {
-        // 4. On récupère l'ID stocké dans 'data-item-id'
-        const itemId = button.dataset.itemId; 
-        equipItem(itemId); // On appelle la fonction pour équiper
+        const itemId = button.dataset.itemId;
+        equipItem(itemId, button);
     });
 });
 
@@ -83,8 +77,22 @@ async function equipItem(itemId) {
 
         const resultat = await response.json();
 
-        if (resultat.status === 'success') {
-            alert('Thème équipé !');
+       if (resultat.status === 'success') {
+            alert(resultat.message);
+
+            const allButtons = document.querySelectorAll('.equip-btn');
+            allButtons.forEach(btn => {
+                if (btn !== buttonElement) {
+                    btn.innerText = 'Équiper';
+                }
+            });
+
+            if (resultat.action === 'equipped') {
+                buttonElement.innerText = 'Déséquiper';
+            } else {
+                buttonElement.innerText = 'Équiper';
+            }
+
         } else {
             alert(resultat.message);
         }

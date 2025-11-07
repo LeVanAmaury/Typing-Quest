@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Quête : {{ quete.nom }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{{ theme_equipe }}" 
+      data-quete-id="{{ quete.id }}"
+      data-mots-cles="{{ quete.mots_cles }}">
+
+    <h1>Quête : {{ quete.nom }}</h1>
+    <p>{{ quete.description }}</p>
+
+    <div id="game-container" style="display: flex;">
+        <div id="game-world">
+            <span id="mot-cible">Préparez-vous...</span>
+        </div>
+        <input type="text" id="input-joueur" autofocus>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/quest_game.js') }}"></script>
+</body>
+</html>
