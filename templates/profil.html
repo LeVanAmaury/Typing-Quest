@@ -1,72 +1,79 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Inscription - Typing Quest</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body style="align-items: center; padding-top: 50px;">
-    <h1>Profil de {{ joueur.username }}</h1>
+{% extends "base.html" %}
+{% block title %}{{ t.profil_titre }} {{ joueur.username }}{% endblock %}
 
-<h3>Classe : {{ joueur.classe_personnage }}</h3>
-<h3>Niveau : {{ joueur.level }}</h3>
-<h3>XP : {{ joueur.xp }}</h3>
+{% block content %}
+    <h1>{{ t.profil_titre }} {{ joueur.username }}</h1>
 
-<hr> <h2>Points à dépenser : <span id="display-points">{{ joueur.points_competence }}</span></h2>
+    {% if joueur.titre_equipe %}
+        <h2 id="display-titre" style="color: #ffd700; font-style: italic;">"{{ joueur.titre_equipe }}"</h2>
+    {% else %}
+        <h2 id="display-titre" style="color: #777; font-style: italic;">{{ t.profil_no_titre }}</h2>
+    {% endif %}
 
-<div>
-    <span>Précision : <span id="display-precision">{{ joueur.stat_precision }}</span></span>
-    <button id="btn-precision" class="upgrade-btn">Augmenter (+)</button>
-</div>
+    <h3>{{ t.profil_classe }} : {{ joueur.classe_personnage }}</h3>
+    <h3>{{ t.profil_niveau }} : {{ joueur.level }}</h3>
+    <h3>XP : {{ joueur.xp }}</h3>
 
-<div>
-    <span>Vitesse : <span id="display-vitesse">{{ joueur.stat_vitesse }}</span></span>
-    <button id="btn-vitesse" class="upgrade-btn">Augmenter (+)</button>
-</div>
-
-<div>
-    <span>Endurance : <span id="display-endurance">{{ joueur.stat_endurance }}</span></span>
-    <button id="btn-endurance" class="upgrade-btn">Augmenter (+)</button>
-</div>
-
-<div>
-    <span>Focus : <span id="display-focus">{{ joueur.stat_focus }}</span></span>
-    <button id="btn-focus" class="upgrade-btn">Augmenter (+)</button>
-</div>
-
-<script src="{{ url_for('static', filename='js/profil.js') }}" defer></script>
-
-<br>
-
-<hr> <h2>Inventaire</h2>
-
-{% if joueur.items_possedes.count() > 0 %}
+    <hr>
     
-    <ul>
-        {% for item in joueur.items_possedes %}
-            <li>
-                <strong>{{ item.nom }}</strong> (Type: {{ item.type_item }})
+    <h2>{{ t.profil_points }} : <span id="display-points">{{ joueur.points_competence }}</span></h2>
+    <div>
+        <span>Précision : <span id="display-precision">{{ joueur.stat_precision }}</span></span>
+        <button id="btn-precision" class="upgrade-btn">Augmenter (+)</button>
+    </div>
+    <div>
+        <span>Vitesse : <span id="display-vitesse">{{ joueur.stat_vitesse }}</span></span>
+        <button id="btn-vitesse" class="upgrade-btn">Augmenter (+)</button>
+    </div>
+    <div>
+        <span>Endurance : <span id="display-endurance">{{ joueur.stat_endurance }}</span></span>
+        <button id="btn-endurance" class="upgrade-btn">Augmenter (+)</button>
+    </div>
+    <div>
+        <span>Focus : <span id="display-focus">{{ joueur.stat_focus }}</span></span>
+        <button id="btn-focus" class="upgrade-btn">Augmenter (+)</button>
+    </div>
 
-                {% if item.type_item == 'theme_fond' %}
-                    <button class="equip-btn" data-item-id="{{ item.id }}" data-item-valeur="{{ item.valeur }}">
+    <hr>
+    
+    <h2>{{ t.profil_inventaire }}</h2>
+    
+    <div id="translations" 
+         data-equiper="{{ t.profil_equiper }}" 
+         data-desequiper="{{ t.profil_desequiper }}"
+         data-no-titre="{{ t.profil_no_titre }}"
+         style="display: none;">
+    </div>
+    
+    {% if joueur.items_possedes.count() > 0 %}
+        <ul>
+            {% for item in joueur.items_possedes %}
+                <li>
+                    <strong>{{ item.nom }}</strong> (Type: {{ item.type_item }})
+                    
+                    {% if item.type_item == 'theme_fond' %}
+                        <button class="equip-btn" data-item-id="{{ item.id }}" data-item-type="{{ item.type_item }}">
+                            {% if joueur.theme_equipe == item.valeur %} {{ t.profil_desequiper }} {% else %} {{ t.profil_equiper }} {% endif %}
+                        </button>
+                    {% endif %}
+                    
+                    {% if item.type_item == 'titre' %}
+                        <button class="equip-btn" data-item-id="{{ item.id }}" data-item-type="{{ item.type_item }}">
+                            {% if joueur.titre_equipe == item.valeur %} {{ t.profil_desequiper }} {% else %} {{ t.profil_equiper }} {% endif %}
+                        </button>
+                    {% endif %}
+                    
+                    {% if item.type_item == 'skin_clavier' %}
+                        <button class="equip-btn" data-item-id="{{ item.id }}" data-item-type="{{ item.type_item }}">
+                            {% if joueur.clavier_equipe == item.valeur %} {{ t.profil_desequiper }} {% else %} {{ t.profil_equiper }} {% endif %}
+                        </button>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>{{ t.profil_inventaire_vide }}</p>
+    {% endif %}
 
-                        {% if joueur.theme_equipe == item.valeur %}
-                            Déséquiper
-                        {% else %}
-                            Équiper
-                        {% endif %}
-
-                    </button>
-                {% endif %}
-            </li>
-        {% endfor %}
-
-{% else %}
-    <p>Votre inventaire est vide. Jouez aux donjons pour trouver du loot !</p>
-
-{% endif %}
-
-<a href="{{ url_for('home') }}">Retour au jeu</a>
-
-</body>
-</html>
+    <script src="{{ url_for('static', filename='js/profil.js') }}" defer></script>
+{% endblock %}

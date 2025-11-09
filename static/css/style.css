@@ -8,60 +8,64 @@ body {
     margin-top: 50px;
 }
 
+/* Conteneur principal pour les pages héritées */
+.main-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
 #game-world {
     font-size: 2em;
     margin: 20px;
 }
 
-/* * =============================================
- * --- NOUVELLE GESTION DE L'INPUT (Corrigée) ---
- * =============================================
-*/
-
-/* 1. Style de base (pas de couleurs ici) */
+/* ============================================= */
+/* --- GESTION DE L'INPUT --- */
+/* ============================================= */
 #input-joueur {
     font-size: 1.5em;
     padding: 10px;
     border: 2px solid #ccc;
     border-radius: 5px;
 }
-
-/* 2. État par défaut (sans thème, sans erreur) */
 #input-joueur {
     background-color: white;
     color: #333;
 }
-
-/* 3. État d'erreur (sans thème) */
 #input-joueur.error {
-    background-color: #ffcccc; /* Rouge clair */
+    background-color: #ffcccc;
     border-color: #cc0000;
 }
-
-/* 4. Thème Grotte (Correct) */
 .theme-grotte #input-joueur {
     background-color: #2e2e50;
     color: #ffffff;
     border-color: #a0a0ff;
 }
-
-/* 5. Thème Grotte (Erreur) */
 .theme-grotte #input-joueur.error {
-    background-color: #5c1c0a; /* Rouge foncé */
+    background-color: #5c1c0a;
     border-color: #ff4500;
 }
-
-/* 6. Thème Volcan (Correct) */
 .theme-volcan #input-joueur {
     border-color: #ff4500; 
     background-color: #5c1c0a; 
     color: #ffffff; 
 }
-
-/* 7. Thème Volcan (Erreur) */
 .theme-volcan #input-joueur.error {
-    background-color: #fdd; /* Rouge clair */
+    background-color: #fdd;
     border-color: red;
+}
+/* Skin Enflammé */
+#input-joueur.skin-flamme {
+    border: 2px solid #ff8c00;
+    background-color: #333;
+    color: #ffc2a8;
+    box-shadow: 0 0 15px #ff8c00;
+}
+.theme-grotte #input-joueur.skin-flamme {
+    background-color: #333;
+    color: #ffc2a8;
 }
 
 /* ============================================= */
@@ -74,17 +78,10 @@ body {
     margin-bottom: 20px;
 }
 @keyframes shake {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  25%, 75% {
-    transform: translateX(-5px);
-  }
-  50% {
-    transform: translateX(5px);
-  }
+  0%, 100% { transform: translateX(0); }
+  25%, 75% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
 }
-
 .shake {
   animation: shake 0.3s; 
 }
@@ -95,74 +92,58 @@ body {
     align-items: center;
     width: 100%;
 }
-/* ============================================= */
-/* --- Styles des Boutons de Donjon (Leçon 28) --- */
-/* ============================================= */
 .donjon-btn {
-    display: block; /* Chaque bouton sur sa propre ligne */
+    display: block;
     width: 300px;
-    padding: 15px 20px; /* Plus de padding pour un look plus grand */
-    margin: 10px auto; /* Centrer les boutons horizontalement */
-    font-size: 1.2em; /* Plus grande taille de texte */
-    font-weight: bold; /* Texte en gras */
+    padding: 15px 20px;
+    margin: 10px auto;
+    font-size: 1.2em;
+    font-weight: bold;
     text-align: center;
-    text-decoration: none; /* Pas de soulignement */
-
-    /* Couleurs et bordures de base */
-    background-color: #ffd700; /* Jaune doré */
-    color: #333; /* Texte sombre */
-    border: 2px solid #ccaa00; /* Bordure jaune plus foncée */
-    border-radius: 8px; /* Coins légèrement arrondis */
-    cursor: pointer; /* Indique que c'est cliquable */
-
-    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease; /* Transitions douces */
-
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); /* Ombre légère pour la profondeur */
+    text-decoration: none; 
+    background-color: #ffd700;
+    color: #333;
+    border: 2px solid #ccaa00;
+    border-radius: 8px;
+    cursor: pointer; 
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
 }
-
-/* Style au survol (quand la souris passe dessus) */
 .donjon-btn:hover {
-    background-color: #ffec8a; /* Jaune plus clair au survol */
+    background-color: #ffec8a;
     border-color: #e0bb00;
-    transform: translateY(-2px); /* Léger soulèvement */
-    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4); /* Ombre plus prononcée */
+    transform: translateY(-2px);
+    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4);
 }
-
-/* Style quand le bouton est cliqué */
 .donjon-btn:active {
-    background-color: #ccaa00; /* Jaune plus foncé au clic */
+    background-color: #ccaa00;
     border-color: #aa8800;
-    transform: translateY(0); /* Revient à sa position normale */
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); /* Ombre réduite */
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
-
-/* Style pour les boutons désactivés */
 .donjon-btn[disabled] {
-    background-color: #555; /* Gris foncé */
-    color: #aaa; /* Texte gris clair */
-    border-color: #777; /* Bordure grise */
-    cursor: not-allowed; /* Curseur "interdit" */
-    box-shadow: none; /* Pas d'ombre */
-    transform: none; /* Pas d'effet au survol/clic */
+    background-color: #555;
+    color: #aaa;
+    border-color: #777;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
 }
 
-/* --- Thèmes (Partie 2 : Reste de la page) --- */
+/* --- Thèmes (Page) --- */
 body.theme-volcan {
     background-color: #2a0800; 
     color: #ffc2a8; 
 }
-
 .theme-volcan #stats-display,
 .theme-volcan h1,
 .theme-volcan h3 {
     color: #ff8c00; 
 }
-
 body.theme-grotte {
     background-color: #1a1a2e; 
     color: #e0e0ff; 
 }
-
 .theme-grotte #stats-display,
 .theme-grotte h1,
 .theme-grotte h3 {
@@ -170,6 +151,11 @@ body.theme-grotte {
 }
 
 /* --- Navigation --- */
+.hub-navigation {
+    width: 90%;
+    max-width: 400px;
+    margin-top: 20px;
+}
 .nav-link-btn {
     display: block;
     width: 300px;
@@ -185,7 +171,6 @@ body.theme-grotte {
 .nav-link-btn:hover {
     background-color: #444;
 }
-
 .nav-links {
     position: absolute;
     top: 15px;
@@ -200,13 +185,27 @@ body.theme-grotte {
 .nav-links a:hover {
     text-decoration: underline;
 }
+.lang-selector {
+    margin-right: 20px;
+    font-weight: bold;
+    display: inline-block;
+    vertical-align: middle;
+}
+.lang-selector a {
+    color: #777;
+    text-decoration: none;
+    padding: 0 5px;
+}
+.lang-selector a.lang-active {
+    color: #ffd700;
+    text-decoration: underline;
+}
 
-/* --- Page de Quêtes --- */
+/* --- Page de Quêtes/Boss --- */
 .quest-list {
     width: 90%;
     max-width: 600px;
 }
-
 .quest-item {
     background-color: #444;
     border: 1px solid #555;
@@ -214,12 +213,10 @@ body.theme-grotte {
     padding: 15px;
     margin-bottom: 15px;
 }
-
 .quest-item h3 {
     margin-top: 0;
     color: #ffd700;
 }
-
 .quest-item a {
     display: inline-block;
     background-color: #ffd700;
@@ -233,7 +230,6 @@ body.theme-grotte {
 .quest-item a:hover {
     background-color: #ffec8a;
 }
-
 .quest-item button[disabled] {
     background-color: #666;
     color: #aaa;
@@ -241,9 +237,58 @@ body.theme-grotte {
     border-radius: 3px;
     border: none;
 }
+.wpm-display {
+    color: #ffd700;
+    font-size: 1.5em;
+    margin: 0;
+}
+/* ============================================= */
+/* --- STYLE WORD LINE (Leçon 38) --- */
+/* ============================================= */
 
-.hub-navigation {
-    width: 90%;
-    max-width: 400px;
-    margin-top: 20px;
+#game-world.word-line-container {
+    font-size: 1.5em;
+    width: 80%;
+    max-width: 800px;
+    overflow: hidden;
+    margin: 20px;
+    border: 2px solid #555;
+    border-radius: 5px;
+    padding: 10px;
+
+    /* --- CORRECTION --- */
+    line-height: 1.6; /* On fixe la hauteur de ligne */
+    height: 5.6em; /* Assez haut pour 3 lignes (1.6 * 3 + padding) */
+    /* --- FIN CORRECTION --- */
+
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    transition: scroll-top 0.2s ease;
+}
+
+/* Style pour chaque mot */
+.word {
+    margin: 0 5px 5px 0; /* Marge en bas et à droite, pas en haut */
+    padding: 2px 4px;
+    white-space: pre;
+    transition: color 0.1s;
+}
+
+/* Le mot sur lequel on est */
+.word.active {
+    color: #ffd700; /* Jaune */
+    background-color: #555;
+    border-radius: 3px;
+}
+
+/* Les mots qu'on a déjà tapés (corrects) */
+.word.correct {
+    color: #777; /* Gris clair */
+}
+
+/* Les mots qu'on a ratés */
+.word.incorrect {
+    color: #ff4500; /* Rouge */
+    text-decoration: line-through;
 }

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
-    <title>Inscription - Typing Quest</title>
+    <title>{{ t.login_titre }} - Typing Quest</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body style="align-items: center; padding-top: 50px;">
+<body style="align-items: center; padding-top: 50px;" class="{{ theme_equipe }}">
     
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
@@ -16,7 +16,8 @@
             {% endfor %}
         {% endif %}
     {% endwith %}
-    <h1>Se connecter</h1>
+    
+    <h1>{{ t.login_titre }}</h1>
 
     <form method="POST" action="">
         {{ form.hidden_tag() }} 
@@ -42,7 +43,7 @@
     </form>
     
     <br>
-    <a href="{{ url_for('register') }}">Pas encore de compte ? Inscrivez-vous.</a>
+    <a href="{{ url_for('register') }}">{{ t.login_no_account }}</a>
     
 </body>
 </html>

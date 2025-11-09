@@ -33,30 +33,21 @@ let mots = [];
 let indexMotActuel = 0; 
 
 async function envoyerScoreAuBackend(scoreFinal) {
-    
     console.log("Envoi du score au serveur...", scoreFinal);
-
     try {
         const response = await fetch('/api/submit-score', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ 
-                'wpm': scoreFinal
-            }) 
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 'wpm': scoreFinal }) 
         });
         
         const resultat = await response.json();
         console.log("Réponse du serveur:", resultat);
 
-        
-        let messageAlerte = `Réponse du serveur : Vous avez gagné ${resultat.xp_gagne} XP !\nVous êtes maintenant Niveau ${resultat.nouveau_level} (${resultat.nouveau_xp} XP)`;
-
+        let messageAlerte = `Vous avez gagné ${resultat.xp_gagne} XP !\nVous êtes maintenant Niveau ${resultat.nouveau_level} (${resultat.nouveau_xp} XP)`;
         if (resultat.item_gagne) {
             messageAlerte += `\n\n🎉 NOUVEAU LOOT : ${resultat.item_gagne} ! 🎉`;
         }
-        
         alert(messageAlerte);
     
         scoreLevel.innerText = resultat.nouveau_level;
@@ -73,14 +64,6 @@ async function chargerEtatInitial() {
         const response = await fetch('/api/get-etat-joueur');
         const data = await response.json();
         
-        const theme = data.theme_equipe;
-
-        if (theme) {
-            document.body.classList.add(data.theme);
-        } else {
-            document.body.className = "";
-        }
-
         scoreLevel.innerText = data.level;
         scoreXp.innerText = data.xp;
         statsJoueur = data.stats;
@@ -94,7 +77,6 @@ async function chargerEtatInitial() {
         let focusRequisChiffres = 5;
 
         if (statsJoueur.classe == 'Mage') {
-            console.log("Passif Mage : Prérequis Focus réduits !");
             focusRequisPonctuation = 1;
             focusRequisChiffres = 3;
         }
@@ -109,17 +91,13 @@ async function chargerEtatInitial() {
             btnDonjonChiffres.disabled = false;
         }
         
-        console.log(`État chargé: Level ${data.level}, Classe: ${statsJoueur.classe}`);
-
     } catch(error) {
         console.error("Impossible de charger l'état du joueur:", error);
     }
 }
 
-
 function resetJeu(){
     console.log("Retour au sélecteur de donjon...");
-
     gameContainer.style.display = 'none';
     btnRejouer.style.display = 'none';
     dungeonSelection.style.display = 'block';
@@ -156,12 +134,11 @@ function motSuivant() {
     if (indexMotActuel < mots.length) {
         motCibleEl.innerText = mots[indexMotActuel];
         inputJoueurEl.value = "";
-        inputJoueurEl.classList.remove('error');
+        inputJoueurEl.classList.remove('error'); // Correction
     } else {
         let tempsFin = new Date();
         let totalTemps = (((tempsFin - tempsDebut)/1000)/60);
         let WPM = (totalCaracteres / 5) / totalTemps;
-        
         if (!totalTemps) WPM = 0; 
         
         envoyerScoreAuBackend(Math.round(WPM));
@@ -187,9 +164,9 @@ inputJoueurEl.addEventListener('input', () => {
 
     const tapeSansEspace = tape.trim(); 
     if (cible.startsWith(tapeSansEspace)) {
-        inputJoueurEl.classList.remove('error');
+        inputJoueurEl.classList.remove('error'); // Correction
     } else {
-        inputJoueurEl.classList.add('error');
+        inputJoueurEl.classList.add('error'); // Correction
     }
 });
 
@@ -197,17 +174,15 @@ function gameOver() {
     let tempsFin = new Date();
     let totalTemps = (((tempsFin - tempsDebut)/1000)/60);
     let WPM = (totalCaracteres / 5) / totalTemps;
-    
     if (!totalTemps) WPM = 0;
 
-    envoyerScoreAuBackend(Math.round(WPM));
+    envoyerScoreAuBackend(Math.round(WPM)); 
     
     scoreWPMEl.innerText = Math.round(WPM);
     motCibleEl.innerText = "Game Over !";
     inputJoueurEl.value = "";
     inputJoueurEl.disabled = true;
     btnRejouer.style.display = 'block';
-    console.log("Vous n'avez plus de vie, game over");
 }
 
 inputJoueurEl.addEventListener('keydown', (event) => {
@@ -221,13 +196,17 @@ inputJoueurEl.addEventListener('keydown', (event) => {
 
         if (tape === cible) {
             totalCaracteres = totalCaracteres + mots[indexMotActuel].length;
+            const tempsActuel = new Date();
+            const totalTempsMinutes = ((tempsActuel - tempsDebut) / 1000) / 60;
+            if (totalTempsMinutes > 0) {
+                const WPM = (totalCaracteres / 5) / totalTempsMinutes;
+                scoreWPMEl.innerText = Math.round(WPM);
+            }
             indexMotActuel++;
             motSuivant();
         } else {
             let penalite = 1.0 - (statsJoueur.precision * 0.1);
-            if (penalite < 0.1){
-                penalite = 0.1;
-            }
+            if (penalite < 0.1){ penalite = 0.1; }
 
             vies -= penalite;
             scoreVie.innerText = Math.ceil(vies);
@@ -239,13 +218,12 @@ inputJoueurEl.addEventListener('keydown', (event) => {
             
             if (vies <= 0) {
                 gameOver();
-            } else {
-                console.log("Mot incorrect, pénalité réduite:", penalite);
             }
         }
     }
 });
 
+// --- DÉMARRAGE DU SCRIPT ---
 btnDonjonSimple.addEventListener('click', () => {startGame('simple');});
 btnDonjonPonctuation.addEventListener('click', () => {startGame('ponctuation')});
 btnDonjonChiffres.addEventListener('click', () => {startGame('chiffres')});

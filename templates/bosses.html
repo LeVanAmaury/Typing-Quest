@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ t.boss_titre }}{% endblock %}
+
+{% block content %}
+    <h1>{{ t.boss_titre }}</h1>
+
+    <div class="quest-list"> 
+        
+        {% for boss in all_bosses %}
+            <div class="quest-item"> 
+                
+                <h3>{{ boss.nom }} ({{ t.quest_requis }} {{ boss.niveau_requis }})</h3>
+                <p><strong>{{ t.boss_pv }} :</strong> {{ boss.points_de_vie }} PV</p>
+
+                {% if boss.id in defeated_boss_ids %}
+                    <button disabled>{{ t.boss_vaincu }}</button>
+                {% else %}
+                    {% if current_user.level >= boss.niveau_requis %}
+                        <a href="{{ url_for('play_boss', boss_id=boss.id) }}">{{ t.boss_combattre }}</a> 
+                    {% else %}
+                        <button disabled>{{ t.quest_requis }} {{ boss.niveau_requis }} requis</button>
+                    {% endif %}
+                {% endif %}
+                
+            </div>
+            <hr>
+        {% endfor %}
+        
+    </div>
+{% endblock %}

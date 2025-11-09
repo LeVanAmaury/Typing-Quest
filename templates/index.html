@@ -1,39 +1,22 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Typing Quest - Hub</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body class="{{ theme_equipe }}">
+{% extends "base.html" %}
+{% block title %}{{ t.hub_titre }}{% endblock %}
 
-    <div class="nav-links">
-        <a href="{{ url_for('profil') }}">Profil</a>
-        <a href="{{ url_for('logout')}}">Se déconnecter</a>
-    </div>
-
-    <h1>Typing Quest</h1>
-    <p>Bienvenue, {{ current_user.username }}. Choisissez votre mode de jeu.</p>
-
+{% block content %}
+    <h1>{{ t.hub_titre }}</h1>
+    <p>{{ t.hub_bienvenue }} {{ current_user.username }}. {{ t.hub_choix }}</p>
+    
     <div class="hub-navigation">
-
         <a href="{{ url_for('quests') }}" class="nav-link-btn">
-            Mode Quête (Histoire)
+            {{ t.nav_quests }}
         </a>
-
         <a href="{{ url_for('dungeons') }}" class="nav-link-btn">
-            Mode Donjon (Farm XP & Loot)
+            {{ t.nav_dungeons }}
         </a>
-
-        <a href="#" class="nav-link-btn" style="background-color: #555; border-color: #777;">
-            Mode Boss (Bientôt disponible)
+        <a href="{{ url_for('bosses') }}" class="nav-link-btn">
+            {{ t.nav_boss }}
         </a>
-
         <a href="{{ url_for('training') }}" class="nav-link-btn">
-            Mode Entraînement (Pratique)
+            {{ t.nav_training }}
         </a>
-
     </div>
-
-    </body>
-</html>
+{% endblock %}

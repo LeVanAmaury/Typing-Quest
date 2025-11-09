@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Combat : {{ boss.nom }}{% endblock %}
+
+{% block content %}
+    <h1 id="game-title" 
+        data-boss-id="{{ boss.id }}"
+        data-boss-hp="{{ boss.points_de_vie }}"
+        data-mots-cles="{{ boss.mots_cles }}"
+        data-player-max-hp="{{ player_max_hp }}">
+        COMBAT : {{ boss.nom }}
+    </h1>
+
+    <h3 class="wpm-display">WPM: <span id="score-wpm">0</span></h3>
+
+    <div id="boss-arena">
+        
+        <div id="boss-display">
+            <img src="{{ url_for('static', filename='images/' + boss.image_splash) }}" 
+                 alt="{{ boss.nom }}">
+        </div>
+        
+        <div class="health-bar-container" id="boss-health-container">
+            <div class="health-bar-label">BOSS PV</div>
+            <div class="health-bar">
+                <div id="boss-health" class="health-bar-fill" style="width: 100%;"></div>
+            </div>
+        </div>
+        
+        <div class="health-bar-container" id="player-health-container">
+            <div class="health-bar-label">VOS PV</div>
+            <div class="health-bar">
+                <div id="player-health" class="health-bar-fill" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <div id="boss-game-world">
+            </div>
+
+        <input type="text" id="input-joueur" class="{{ clavier_equipe }}" autofocus>
+        
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/boss_game.js') }}"></script>
+{% endblock %}

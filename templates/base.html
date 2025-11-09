@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/boss.css') }}">
+    
+    <title>{% block title %}Typing Quest{% endblock %}</title>
+</head>
+
+<body class="{{ theme_equipe }}">
+    
+    <div class="nav-links">
+        <span class="lang-selector">
+            <a href="{{ url_for('set_language', lang='fr') }}" 
+               class="{% if lang == 'fr' %}lang-active{% endif %}">FR</a>
+            |
+            <a href="{{ url_for('set_language', lang='en') }}"
+               class="{% if lang == 'en' %}lang-active{% endif %}">EN</a>
+        </span>
+        
+        <a href="{{ url_for('home') }}">{{ t.nav_hub }}</a>
+        <a href="{{ url_for('profil') }}">{{ t.nav_profil }}</a>
+        <a href="{{ url_for('logout')}}">{{ t.nav_logout }}</a>
+    </div>
+    
+    <div class="main-content">
+        {% block content %}{% endblock %}
+    </div>
+    
+</body>
+</html>

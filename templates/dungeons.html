@@ -1,19 +1,9 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Donjons</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body class="{{ theme_equipe }}">
-    
-    <div class="nav-links">
-        <a href="{{ url_for('home') }}">Retour au Hub</a>
-        <a href="{{ url_for('profil') }}">Profil</a>
-    </div>
-    
-    <h1>Donjons de Loot</h1>
-    <p>Farmez ici pour trouver des items et de l'XP.</p>
+{% extends "base.html" %}
+{% block title %}{{ t.dungeon_titre }}{% endblock %}
+
+{% block content %}
+    <h1>{{ t.dungeon_titre }}</h1>
+    <p>{{ t.dungeon_desc }}</p>
     
     <div id="dungeon-selection">
         <button id="btn-donjon-simple" class="donjon-btn">
@@ -50,12 +40,10 @@
             <span id="mot-cible">Chargement...</span>
         </div>
 
-        <input type="text" id="input-joueur" autofocus>
+        <input type="text" id="input-joueur" class="{{ clavier_equipe }}" autofocus>
 
         <button id="btn-rejouer" style="display: none;">Changer de donjon</button>
     </div>
     
     <script src="{{ url_for('static', filename='js/game.js') }}"></script>
-
-</body>
-</html>
+{% endblock %}
