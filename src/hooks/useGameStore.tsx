@@ -9,14 +9,16 @@ import {
 } from 'react';
 import type { User } from '@supabase/supabase-js';
 import {
+  ACHIEVEMENTS,
   BUILDINGS,
   SHOP_ITEMS,
   getBuildingUpgradeCost,
   getDailyQuests,
   getShopItem,
+  getWeeklyWorldBoss,
   getXpForNextLevel,
 } from '../data/gameData';
-import { getTodayDateKey, getYesterdayDateKey } from '../lib/seededRandom';
+import { getCurrentWeekKey, getTodayDateKey, getYesterdayDateKey } from '../lib/seededRandom';
 import { soundEngine } from '../lib/sound';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
@@ -29,6 +31,7 @@ import type {
   RunHistoryEntry,
   RunSummary,
   UserProgressRow,
+  WorldBossHit,
 } from '../types/game';
 
 const GUEST_PROFILE_KEY = 'tq3d_guest_profile_v1';
@@ -36,6 +39,7 @@ const GUEST_INVENTORY_KEY = 'tq3d_guest_inventory_v1';
 const GUEST_PROGRESS_KEY = 'tq3d_guest_progress_v1';
 const GUEST_HISTORY_KEY = 'tq3d_guest_history_v1';
 const GUEST_DAILY_WORDS_KEY = 'tq3d_daily_words_v1';
+const GUEST_WB_HITS_KEY = 'tq3d_wb_hits_v1';
 
 const FREE_ITEM_KEYS = SHOP_ITEMS.filter((i) => i.free).map((i) => i.key);
 
@@ -124,6 +128,9 @@ interface GameStoreValue {
   progress: UserProgressRow[];
   runHistory: RunHistoryEntry[];
   dailyLeaderboard: RunHistoryEntry[];
+  worldBossHits: WorldBossHit[];
+  worldBossTotalDamage: number;
+  myWorldBossDamage: number;
   todayWordsTyped: number;
   campPending: CampPending;
   toast: string | null;
@@ -144,11 +151,17 @@ interface GameStoreValue {
   upgradeBuilding: (buildingId: BuildingId) => Promise<boolean>;
   buyOrEquipItem: (itemKey: string) => Promise<void>;
   recordRunResult: (payload: CompleteRunPayload) => Promise<RunSummary>;
+  recordWorldBossHit: (damage: number, wpm: number) => Promise<void>;
+  refreshWorldBoss: () => Promise<void>;
+  claimWorldBossMilestone: (milestoneId: string) => Promise<boolean>;
+  claimAchievement: (achievementId: string) => Promise<boolean>;
   claimDailyQuest: (questId: string) => Promise<boolean>;
   refreshDailyLeaderboard: () => Promise<void>;
   isQuestCompleted: (questId: string) => boolean;
   isBossDefeated: (bossId: string) => boolean;
   isDailyQuestClaimed: (questId: string) => boolean;
+  isAchievementClaimed: (achievementId: string) => boolean;
+  isMilestoneClaimed: (milestoneId: string) => boolean;
 }
 
 const GameStoreContext = createContext<GameStoreValue | null>(null);
@@ -170,6 +183,11 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     readLocal<RunHistoryEntry[]>(GUEST_HISTORY_KEY, [])
   );
   const [dailyLeaderboard, setDailyLeaderboard] = useState<RunHistoryEntry[]>([]);
+  const [worldBossHits, setWorldBossHits] = useState<WorldBossHit[]>(() =>
+    readLocal<WorldBossHit[]>(GUEST_WB_HITS_KEY, []).filter(
+      (h) => h.week_key === getCurrentWeekKey()
+    )
+  );
   const [todayWordsTyped, setTodayWordsTyped] = useState<number>(() => {
     const saved = readLocal<{ date: string; words: number }>(GUEST_DAILY_WORDS_KEY, {
       date: getTodayDateKey(),
@@ -218,6 +236,26 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => b.score - a.score)
       .slice(0, 12);
     setDailyLeaderboard(localDaily);
+  }, []);
+
+  const refreshWorldBoss = useCallback(async () => {
+    const weekKey = getCurrentWeekKey();
+    if (supabase) {
+      const { data } = await supabase
+        .from('world_boss_hits')
+        .select('*')
+        .eq('week_key', weekKey)
+        .order('created_at', { ascending: false })
+        .limit(250);
+      if (data) {
+        setWorldBossHits(data as WorldBossHit[]);
+        return;
+      }
+    }
+    const localHits = readLocal<WorldBossHit[]>(GUEST_WB_HITS_KEY, []).filter(
+      (h) => h.week_key === weekKey
+    );
+    setWorldBossHits(localHits);
   }, []);
 
   const loadAuthenticatedUserData = useCallback(async (authUser: User) => {
@@ -329,6 +367,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           await loadAuthenticatedUserData(session.user);
         }
         await refreshDailyLeaderboard();
+        await refreshWorldBoss();
 
         supabase.auth.onAuthStateChange(async (_event, nextSession) => {
           if (!active) return;
@@ -355,9 +394,11 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
             setRunHistory(readLocal<RunHistoryEntry[]>(GUEST_HISTORY_KEY, []));
           }
           await refreshDailyLeaderboard();
+          await refreshWorldBoss();
         });
       } else {
         await refreshDailyLeaderboard();
+        await refreshWorldBoss();
       }
       if (active) setIsLoading(false);
     }
@@ -365,7 +406,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [loadAuthenticatedUserData, refreshDailyLeaderboard]);
+  }, [loadAuthenticatedUserData, refreshDailyLeaderboard, refreshWorldBoss]);
 
   const persistProfilePatch = useCallback(
     async (patch: Partial<Profile>) => {
@@ -613,7 +654,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
 
   const addProgress = useCallback(
     async (
-      progressType: 'quest' | 'boss' | 'daily_quest',
+      progressType: 'quest' | 'boss' | 'daily_quest' | 'achievement' | 'wb_milestone',
       targetKey: string,
       bestWpm: number,
       completedOn: string
@@ -834,6 +875,138 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     [progress]
   );
 
+  const isAchievementClaimed = useCallback(
+    (achievementId: string) =>
+      progress.some(
+        (p) => p.progress_type === 'achievement' && p.target_key === achievementId
+      ),
+    [progress]
+  );
+
+  const isMilestoneClaimed = useCallback(
+    (milestoneId: string) =>
+      progress.some(
+        (p) => p.progress_type === 'wb_milestone' && p.target_key === milestoneId
+      ),
+    [progress]
+  );
+
+  const worldBossTotalDamage = useMemo(
+    () => worldBossHits.reduce((sum, h) => sum + (h.damage || 0), 0),
+    [worldBossHits]
+  );
+
+  const myWorldBossDamage = useMemo(() => {
+    const myId = user?.id ?? 'guest';
+    return worldBossHits
+      .filter((h) => h.user_id === myId)
+      .reduce((sum, h) => sum + (h.damage || 0), 0);
+  }, [worldBossHits, user]);
+
+  const recordWorldBossHit = useCallback(
+    async (damage: number, wpm: number) => {
+      const safeDmg = Math.max(1, Math.min(50000, Math.round(damage)));
+      const weekKey = getCurrentWeekKey();
+      const hit: WorldBossHit = {
+        week_key: weekKey,
+        user_id: user?.id ?? 'guest',
+        username: profile.username,
+        hero_class: profile.hero_class,
+        damage: safeDmg,
+        wpm: Math.round(wpm),
+        created_at: new Date().toISOString(),
+      };
+      const nextHits = [hit, ...worldBossHits];
+      setWorldBossHits(nextHits);
+      if (user && supabase) {
+        await supabase.from('world_boss_hits').insert({
+          week_key: weekKey,
+          user_id: user.id,
+          username: profile.username,
+          hero_class: profile.hero_class,
+          damage: safeDmg,
+          wpm: Math.round(wpm),
+        });
+        await refreshWorldBoss();
+      } else {
+        writeLocal(GUEST_WB_HITS_KEY, nextHits.slice(0, 100));
+      }
+    },
+    [profile.hero_class, profile.username, refreshWorldBoss, user, worldBossHits]
+  );
+
+  const claimWorldBossMilestone = useCallback(
+    async (milestoneId: string) => {
+      const wb = getWeeklyWorldBoss();
+      const ms = wb.milestones.find((m) => m.id === milestoneId);
+      if (!ms || isMilestoneClaimed(milestoneId) || myWorldBossDamage < ms.damageRequired) {
+        return false;
+      }
+      const today = getTodayDateKey();
+      let nextXp = profile.xp + ms.rewardXp;
+      let nextLevel = profile.level;
+      let nextPoints = profile.skill_points;
+      while (nextXp >= getXpForNextLevel(nextLevel)) {
+        nextXp -= getXpForNextLevel(nextLevel);
+        nextLevel += 1;
+        nextPoints += 1;
+      }
+      await addProgress('wb_milestone', milestoneId, profile.best_wpm, today);
+      if (ms.lootItemKey) {
+        await addInventoryItem(ms.lootItemKey);
+      }
+      await persistProfilePatch({
+        xp: nextXp,
+        level: nextLevel,
+        skill_points: nextPoints,
+        gold: profile.gold + ms.rewardGold,
+        ink_shards: profile.ink_shards + ms.rewardInk,
+      });
+      soundEngine.playLevelUp();
+      showToast(`+${ms.rewardGold} Or • +${ms.rewardInk} Encre • +${ms.rewardXp} XP`);
+      return true;
+    },
+    [
+      addInventoryItem,
+      addProgress,
+      isMilestoneClaimed,
+      myWorldBossDamage,
+      persistProfilePatch,
+      profile,
+      showToast,
+    ]
+  );
+
+  const claimAchievement = useCallback(
+    async (achievementId: string) => {
+      const ach = ACHIEVEMENTS.find((a) => a.id === achievementId);
+      if (!ach || isAchievementClaimed(achievementId)) return false;
+      const today = getTodayDateKey();
+      let nextXp = profile.xp + ach.rewardXp;
+      let nextLevel = profile.level;
+      let nextPoints = profile.skill_points;
+      while (nextXp >= getXpForNextLevel(nextLevel)) {
+        nextXp -= getXpForNextLevel(nextLevel);
+        nextLevel += 1;
+        nextPoints += 1;
+      }
+      await addProgress('achievement', achievementId, profile.best_wpm, today);
+      await persistProfilePatch({
+        xp: nextXp,
+        level: nextLevel,
+        skill_points: nextPoints,
+        gold: profile.gold + ach.rewardGold,
+        ink_shards: profile.ink_shards + ach.rewardInk,
+      });
+      soundEngine.playLevelUp();
+      showToast(
+        `${ach.name[profile.preferred_lang]} : +${ach.rewardGold} Or • +${ach.rewardInk} Encre`
+      );
+      return true;
+    },
+    [addProgress, isAchievementClaimed, persistProfilePatch, profile, showToast]
+  );
+
   const claimDailyQuest = useCallback(
     async (questId: string) => {
       const today = getTodayDateKey();
@@ -873,6 +1046,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     progress,
     runHistory,
     dailyLeaderboard,
+    worldBossHits,
+    worldBossTotalDamage,
+    myWorldBossDamage,
     todayWordsTyped,
     campPending,
     toast,
@@ -888,11 +1064,17 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     upgradeBuilding,
     buyOrEquipItem,
     recordRunResult,
+    recordWorldBossHit,
+    refreshWorldBoss,
+    claimWorldBossMilestone,
+    claimAchievement,
     claimDailyQuest,
     refreshDailyLeaderboard,
     isQuestCompleted,
     isBossDefeated,
     isDailyQuestClaimed,
+    isAchievementClaimed,
+    isMilestoneClaimed,
   };
 
   return <GameStoreContext.Provider value={value}>{children}</GameStoreContext.Provider>;

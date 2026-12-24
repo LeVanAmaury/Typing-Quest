@@ -26,6 +26,69 @@ interface BattleSceneProps {
   projectile: ProjectileEvent | null;
   shakeKey: number;
   timeFrozen?: boolean;
+  hasShield?: boolean;
+  overdrive?: boolean;
+  bossEnraged?: boolean;
+}
+
+function ArenaWeather({ color, count = 26 }: { color: string; count?: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const particles = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        x: ((i * 7.3) % 14) - 7,
+        y: (i * 1.1) % 6,
+        z: ((i * 3.7) % 8) - 5,
+        speed: 0.4 + (i % 4) * 0.2,
+      })),
+    [count]
+  );
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (!ref.current) return;
+    ref.current.children.forEach((child, i) => {
+      const p = particles[i];
+      child.position.set(
+        p.x + Math.sin(t * 0.7 + i) * 0.35,
+        ((p.y + t * p.speed) % 6.2) + 0.2,
+        p.z
+      );
+    });
+  });
+
+  return (
+    <group ref={ref}>
+      {particles.map((_, i) => (
+        <mesh key={i}>
+          <octahedronGeometry args={[0.055, 0]} />
+          <meshBasicMaterial color={color} transparent opacity={0.72} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function ArenaTorch({ position }: { position: [number, number, number] }) {
+  const flameRef = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    if (flameRef.current) {
+      flameRef.current.scale.y = 0.9 + Math.sin(state.clock.elapsedTime * 11 + position[0]) * 0.22;
+    }
+  });
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.75, 0]}>
+        <cylinderGeometry args={[0.08, 0.14, 1.5, 6]} />
+        <meshStandardMaterial color="#334155" roughness={0.8} />
+      </mesh>
+      <mesh ref={flameRef} position={[0, 1.68, 0]}>
+        <coneGeometry args={[0.18, 0.46, 5]} />
+        <meshStandardMaterial color="#f97316" emissive="#fb923c" emissiveIntensity={3} />
+      </mesh>
+      <pointLight position={[0, 1.8, 0]} color="#fb923c" intensity={1.8} distance={7} />
+    </group>
+  );
 }
 
 function ProjectileBolt({ event }: { event: ProjectileEvent }) {
@@ -194,6 +257,9 @@ export function BattleScene({
   projectile,
   shakeKey,
   timeFrozen = false,
+  hasShield = false,
+  overdrive = false,
+  bossEnraged = false,
 }: BattleSceneProps) {
   const biome = BIOMES[biomeId] || BIOMES.forest;
 
@@ -226,6 +292,9 @@ export function BattleScene({
       </mesh>
 
       <BiomeProps biomeId={biomeId} />
+      <ArenaWeather color={overdrive ? '#fbbf24' : bossEnraged ? '#f87171' : biome.accentColor} />
+      <ArenaTorch position={[-4.2, 0, -2.4]} />
+      <ArenaTorch position={[4.2, 0, -2.4]} />
 
       <HeroModel
         heroClass={heroClass}
@@ -235,6 +304,8 @@ export function BattleScene({
         position={[-2.6, 0, 0.25]}
         rotationY={Math.PI * 0.46}
         scale={1.12}
+        hasShield={hasShield}
+        overdrive={overdrive}
       />
 
       <MonsterModel
@@ -242,6 +313,7 @@ export function BattleScene({
         animState={monsterAnim}
         position={[2.6, 0, 0.25]}
         rotationY={-Math.PI * 0.46}
+        enraged={bossEnraged}
       />
 
       {projectile && (

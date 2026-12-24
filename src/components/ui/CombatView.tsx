@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   Flame,
   Heart,
+  Pause,
+  Play,
   RotateCcw,
   Shield,
   Sparkles,
@@ -34,10 +36,10 @@ interface WordChip {
   id: number;
   text: string;
   isSpell: boolean;
+  isHeal?: boolean;
   slot: number;
   createdAt: number;
   durationMs: number;
-  frozenPauseMs: number;
 }
 
 interface FloatingDmg {
@@ -62,10 +64,11 @@ const SLOT_POSITIONS = [
 ];
 
 export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
-  const { profile, recordRunResult } = useGameStore();
+  const { profile, recordRunResult, recordWorldBossHit } = useGameStore();
   const lang = profile.preferred_lang;
   const heroClassDef = CLASSES[profile.hero_class];
   const biome = BIOMES[config.biome];
+  const isWorldBoss = Boolean(config.isWorldBoss);
 
   const maxHp = heroClassDef.baseHp + profile.stat_endurance * 18;
   const baseDamage =
@@ -88,20 +91,32 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const heroHpRef = useRef(maxHp);
   const heroShieldRef = useRef(profile.hero_class === 'Tank' ? 20 : 0);
   const enemyHpRef = useRef(enemyMaxHp);
+  const totalDamageRef = useRef(0);
+  const bossEnragedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const overdriveRef = useRef(false);
+  const wordsRef = useRef<WordChip[]>([]);
+
   const [heroHp, setHeroHp] = useState(maxHp);
   const [heroShield, setHeroShield] = useState(profile.hero_class === 'Tank' ? 20 : 0);
   const [enemyHp, setEnemyHp] = useState(enemyMaxHp);
+  const [totalDamageDealt, setTotalDamageDealt] = useState(0);
+  const [raidTimeLeft, setRaidTimeLeft] = useState(60);
+  const [bossEnraged, setBossEnraged] = useState(false);
+  const [overdriveUntil, setOverdriveUntil] = useState(0);
+  const [paused, setPaused] = useState(false);
+
   const [spellCharge, setSpellCharge] = useState(0);
   const [activeRelics, setActiveRelics] = useState<RelicEffectKey[]>([]);
   const [relicDraft, setRelicDraft] = useState<RelicEffectKey[] | null>(null);
 
   const [wordsOnScreen, setWordsOnScreen] = useState<WordChip[]>([]);
-  const wordsRef = useRef<WordChip[]>([]);
   const setWordsSync = useCallback((updater: (prev: WordChip[]) => WordChip[]) => {
     const next = updater(wordsRef.current);
     wordsRef.current = next;
     setWordsOnScreen(next);
   }, []);
+
   const [typed, setTyped] = useState('');
   const [lockedWordId, setLockedWordId] = useState<number | null>(null);
   const [combo, setCombo] = useState(0);
@@ -130,6 +145,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const transitioningRef = useRef(false);
 
   const timeFrozen = nowMs < timeFrozenUntil;
+  const overdrive = nowMs < overdriveUntil;
+  overdriveRef.current = overdrive;
+  pausedRef.current = paused;
 
   const wordPoolList = useMemo(() => {
     if (config.customWords && config.customWords.length > 0) return config.customWords;
@@ -155,7 +173,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   }, []);
 
   const spawnWord = useCallback(() => {
-    if (endedRef.current || relicDraft || transitioningRef.current) return;
+    if (endedRef.current || relicDraft || transitioningRef.current || pausedRef.current) return;
     setWordsSync((prev) => {
       const maxSimultaneous = enemyDef.isBoss ? 4 : 3;
       if (prev.length >= maxSimultaneous) return prev;
@@ -164,9 +182,18 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       const slot = freeSlots[Math.floor(Math.random() * freeSlots.length)] ?? 0;
 
       const spellChance = doubleSpellWords ? 0.24 : 0.12;
-      const isSpell = !config.customWords && Math.random() < spellChance && prev.every((w) => !w.isSpell);
+      const canHeal = heroHpRef.current < maxHp * 0.75 && prev.every((w) => !w.isHeal);
+      const isHeal = canHeal && !config.customWords && Math.random() < 0.14;
+      const isSpell =
+        !isHeal &&
+        !config.customWords &&
+        Math.random() < spellChance &&
+        prev.every((w) => !w.isSpell);
+
       let text: string;
-      if (isSpell) {
+      if (isHeal) {
+        text = lang === 'fr' ? 'soin' : 'heal';
+      } else if (isSpell) {
         const sList = SPELL_WORDS[lang];
         text = sList[Math.floor(Math.random() * sList.length)];
       } else if (config.customWords && config.customWords.length > 0) {
@@ -177,18 +204,24 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       }
 
       const extraTime = (activeRelics.includes('extra_time') ? 1.8 : 0) + timerBonusSec;
-      const durationMs = Math.max(3200, (enemyDef.timerSeconds + extraTime) * 1000 * timerMult);
+      const enrageMult = bossEnragedRef.current ? 0.88 : 1;
+      const durationMs = Math.max(
+        3000,
+        (enemyDef.timerSeconds + extraTime) * 1000 * timerMult * enrageMult
+      );
 
-      const chip: WordChip = {
-        id: wordSeqRef.current++,
-        text,
-        isSpell,
-        slot,
-        createdAt: Date.now(),
-        durationMs,
-        frozenPauseMs: 0,
-      };
-      return [...prev, chip];
+      return [
+        ...prev,
+        {
+          id: wordSeqRef.current++,
+          text,
+          isSpell,
+          isHeal,
+          slot,
+          createdAt: Date.now(),
+          durationMs,
+        },
+      ];
     });
   }, [
     activeRelics,
@@ -197,6 +230,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     enemyDef.isBoss,
     enemyDef.timerSeconds,
     lang,
+    maxHp,
     relicDraft,
     setWordsSync,
     timerBonusSec,
@@ -214,9 +248,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       const mins = Math.max(0.08, (Date.now() - startedAt) / 60000);
       const wpm = Math.round(correctKeys / 5 / mins);
       const acc = totalKeys > 0 ? Math.min(100, (correctKeys / totalKeys) * 100) : 100;
-      const score = Math.round(
-        (victory ? 500 : 120) + wpm * 12 * (acc / 100) * scoreMult + maxCombo * 25
-      );
+      const score = isWorldBoss
+        ? totalDamageRef.current
+        : Math.round(
+            (victory ? 500 : 120) + wpm * 12 * (acc / 100) * scoreMult + maxCombo * 25
+          );
 
       let xpBase = victory ? biome.rewardXp : Math.round(biome.rewardXp * 0.35);
       let goldBase = victory ? biome.rewardGold : Math.round(biome.rewardGold * 0.3);
@@ -242,6 +278,14 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         xpBase = Math.round(xpBase * 1.35 * rewardMult);
         goldBase = Math.round(goldBase * 1.35 * rewardMult);
         inkBase = Math.round(inkBase * 1.35 * rewardMult);
+      } else if (config.mode === 'world_boss') {
+        const dmg = totalDamageRef.current;
+        xpBase = Math.max(60, Math.round(dmg * 0.25));
+        goldBase = Math.max(40, Math.round(dmg * 0.18));
+        inkBase = Math.max(12, Math.round(dmg * 0.045));
+        if (dmg > 0) {
+          void recordWorldBossHit(dmg, wpm);
+        }
       }
 
       if (activeRelics.includes('gold_boost')) {
@@ -265,7 +309,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         bossId: config.bossId,
         lootItemKey,
       });
-      setSummary(res);
+      setSummary({
+        ...res,
+        totalDamageDealt: isWorldBoss ? totalDamageRef.current : undefined,
+      });
     },
     [
       activeRelics,
@@ -281,10 +328,13 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       enemyDef.rewardInk,
       enemyDef.rewardXp,
       heroClassDef.xpMultiplier,
+      isWorldBoss,
       maxCombo,
       recordRunResult,
+      recordWorldBossHit,
       rewardMult,
       scoreMult,
+      setWordsSync,
       startedAt,
       totalKeys,
       wordsTyped,
@@ -296,7 +346,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       if (endedRef.current) return;
       const reduction = Math.min(0.65, profile.stat_precision * 0.08);
       const dmg = Math.max(4, Math.round(rawDmg * (1 - reduction)));
-      soundEngine.playEnemyHit();
       setShakeKey((k) => k + 1);
       setShakeUi(true);
       window.setTimeout(() => setShakeUi(false), 300);
@@ -307,29 +356,97 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         fromHero: false,
         color: enemyDef.glowColor,
       });
-      spawnFloater(`-${dmg}`, '#f87171', 'hero');
 
       let leftover = dmg;
       if (heroShieldRef.current > 0) {
+        soundEngine.playShieldBlock();
         const absorbed = Math.min(heroShieldRef.current, leftover);
         heroShieldRef.current = Math.max(0, heroShieldRef.current - absorbed);
         setHeroShield(heroShieldRef.current);
         leftover -= absorbed;
+      } else {
+        soundEngine.playEnemyHit();
       }
+      spawnFloater(leftover > 0 ? `-${leftover}` : 'BLOQUÉ', leftover > 0 ? '#f87171' : '#38bdf8', 'hero');
+
       if (leftover > 0) {
         const nextHp = Math.max(0, heroHpRef.current - leftover);
         heroHpRef.current = nextHp;
         setHeroHp(nextHp);
         if (nextHp <= 0) {
-          void finishRun(false);
+          void finishRun(isWorldBoss);
         }
       }
     },
-    [enemyDef.glowColor, finishRun, profile.stat_precision, spawnFloater, triggerHeroAnim, triggerMonsterAnim]
+    [
+      enemyDef.glowColor,
+      finishRun,
+      isWorldBoss,
+      profile.stat_precision,
+      spawnFloater,
+      triggerHeroAnim,
+      triggerMonsterAnim,
+    ]
+  );
+
+  const advanceOrWin = useCallback(() => {
+    setWordsSync(() => []);
+    setTyped('');
+    setLockedWordId(null);
+    if (roomIndex + 1 >= config.rooms.length) {
+      transitioningRef.current = false;
+      void finishRun(true);
+      return;
+    }
+    if (config.mode === 'daily' || config.mode === 'dungeon') {
+      const available = RELIC_KEYS.filter((k) => !activeRelics.includes(k));
+      const shuffled = [...available].sort(() => Math.random() - 0.5).slice(0, 3);
+      setRelicDraft(shuffled);
+    } else {
+      setRoomIndex((r) => r + 1);
+      setRoomWordsCleared(0);
+      setMistakeUsedInRoom(false);
+      transitioningRef.current = false;
+    }
+  }, [activeRelics, config.mode, config.rooms.length, finishRun, roomIndex, setWordsSync]);
+
+  const applyEnemyDamage = useCallback(
+    (dmg: number) => {
+      totalDamageRef.current += dmg;
+      setTotalDamageDealt(totalDamageRef.current);
+
+      if (isWorldBoss) return;
+      const nextEnemyHp = Math.max(0, enemyHpRef.current - dmg);
+      enemyHpRef.current = nextEnemyHp;
+      setEnemyHp(nextEnemyHp);
+
+      if (
+        enemyDef.isBoss &&
+        !bossEnragedRef.current &&
+        nextEnemyHp > 0 &&
+        nextEnemyHp <= enemyMaxHp * 0.5
+      ) {
+        bossEnragedRef.current = true;
+        setBossEnraged(true);
+        soundEngine.playBossPhase();
+        spawnFloater(
+          lang === 'fr' ? 'PHASE 2 : FUREUR !' : 'PHASE 2: ENRAGE!',
+          '#ef4444',
+          'enemy'
+        );
+      }
+
+      if (nextEnemyHp <= 0 && !transitioningRef.current) {
+        transitioningRef.current = true;
+        setMonsterAnim('defeated');
+        window.setTimeout(() => advanceOrWin(), 650);
+      }
+    },
+    [advanceOrWin, enemyDef.isBoss, enemyMaxHp, isWorldBoss, lang, spawnFloater]
   );
 
   const castClassSpell = useCallback(() => {
-    if (endedRef.current || relicDraft || transitioningRef.current) return;
+    if (endedRef.current || relicDraft || transitioningRef.current || pausedRef.current) return;
     soundEngine.playSpell();
     setSpellCharge(0);
     setShakeKey((k) => k + 1);
@@ -363,39 +480,20 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       isCrit: true,
     });
     spawnFloater(`-${spellDmg}!`, heroClassDef.accent, 'enemy');
-
-    const nextEnemyHp = Math.max(0, enemyHpRef.current - spellDmg);
-    enemyHpRef.current = nextEnemyHp;
-    setEnemyHp(nextEnemyHp);
-    if (nextEnemyHp <= 0) {
-      transitioningRef.current = true;
-      setMonsterAnim('defeated');
-      window.setTimeout(() => advanceOrWin(), 650);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRelics, baseDamage, heroClassDef.accent, lang, maxHp, profile.hero_class, relicDraft, spawnFloater, triggerHeroAnim, triggerMonsterAnim]);
-
-  const advanceOrWin = useCallback(() => {
-    setWordsSync(() => []);
-    setTyped('');
-    setLockedWordId(null);
-    if (roomIndex + 1 >= config.rooms.length) {
-      transitioningRef.current = false;
-      void finishRun(true);
-      return;
-    }
-    // In daily/dungeon, offer 3 roguelite relics
-    if (config.mode === 'daily' || config.mode === 'dungeon') {
-      const available = RELIC_KEYS.filter((k) => !activeRelics.includes(k));
-      const shuffled = [...available].sort(() => Math.random() - 0.5).slice(0, 3);
-      setRelicDraft(shuffled);
-    } else {
-      setRoomIndex((r) => r + 1);
-      setRoomWordsCleared(0);
-      setMistakeUsedInRoom(false);
-      transitioningRef.current = false;
-    }
-  }, [activeRelics, config.mode, config.rooms.length, finishRun, roomIndex]);
+    applyEnemyDamage(spellDmg);
+  }, [
+    activeRelics,
+    applyEnemyDamage,
+    baseDamage,
+    heroClassDef.accent,
+    lang,
+    maxHp,
+    profile.hero_class,
+    relicDraft,
+    spawnFloater,
+    triggerHeroAnim,
+    triggerMonsterAnim,
+  ]);
 
   const pickRelic = (relicId: RelicEffectKey) => {
     soundEngine.playLevelUp();
@@ -407,6 +505,8 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     setRoomWordsCleared(0);
     setMistakeUsedInRoom(false);
     setMonsterAnim('idle');
+    bossEnragedRef.current = false;
+    setBossEnraged(false);
     if (relicId === 'room_shield' || nextRelics.includes('room_shield')) {
       heroShieldRef.current += 25;
       setHeroShield(heroShieldRef.current);
@@ -418,11 +518,12 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     transitioningRef.current = false;
   };
 
-  // Sync enemy HP when room changes without draft
   useEffect(() => {
     enemyHpRef.current = enemyMaxHp;
     setEnemyHp(enemyMaxHp);
     setMonsterAnim('idle');
+    bossEnragedRef.current = false;
+    setBossEnraged(false);
     if (activeRelics.includes('room_shield')) {
       heroShieldRef.current += 25;
       setHeroShield(heroShieldRef.current);
@@ -430,14 +531,24 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomIndex]);
 
-  // Spawn & clock tick
   useEffect(() => {
-    if (summary || relicDraft) return;
+    if (summary || relicDraft || paused) return;
     spawnWord();
-    const spawner = window.setInterval(spawnWord, enemyDef.spawnIntervalMs);
+    const intervalMs = bossEnraged
+      ? Math.round(enemyDef.spawnIntervalMs * 0.85)
+      : enemyDef.spawnIntervalMs;
+    const spawner = window.setInterval(spawnWord, intervalMs);
     const clock = window.setInterval(() => {
       const now = Date.now();
       setNowMs(now);
+      if (isWorldBoss) {
+        const rem = Math.max(0, Math.ceil(60 - (now - startedAt) / 1000));
+        setRaidTimeLeft(rem);
+        if (rem <= 0 && !endedRef.current) {
+          void finishRun(true);
+          return;
+        }
+      }
       if (now < timeFrozenUntil) return;
       const expired = wordsRef.current.filter((w) => now - w.createdAt >= w.durationMs);
       if (expired.length > 0 && !transitioningRef.current) {
@@ -450,9 +561,22 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       window.clearInterval(spawner);
       window.clearInterval(clock);
     };
-  }, [damageHero, enemyDef.attackDamage, enemyDef.spawnIntervalMs, relicDraft, setWordsSync, spawnWord, summary, timeFrozenUntil]);
+  }, [
+    bossEnraged,
+    damageHero,
+    enemyDef.attackDamage,
+    enemyDef.spawnIntervalMs,
+    finishRun,
+    isWorldBoss,
+    paused,
+    relicDraft,
+    setWordsSync,
+    spawnWord,
+    startedAt,
+    summary,
+    timeFrozenUntil,
+  ]);
 
-  // Word completion logic
   const completeWord = useCallback(
     (chip: WordChip) => {
       setWordsSync((prev) => prev.filter((w) => w.id !== chip.id));
@@ -467,16 +591,30 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setMaxCombo((m) => Math.max(m, newCombo));
       setRoomWordsCleared(newRoomWords);
 
+      if (chip.isHeal) {
+        soundEngine.playHeal();
+        heroHpRef.current = Math.min(maxHp, heroHpRef.current + 18);
+        setHeroHp(heroHpRef.current);
+        spawnFloater('+18 HP', '#34d399', 'hero');
+        return;
+      }
+
       if (chip.isSpell) {
         void castClassSpell();
         return;
       }
 
-      // Compute damage with class + relics
+      if (newCombo === 15) {
+        soundEngine.playOverdrive();
+        setOverdriveUntil(Date.now() + 8000);
+        spawnFloater('OVERDRIVE!', '#fbbf24', 'hero');
+      }
+
       const elapsedMins = Math.max(0.05, (Date.now() - startedAt) / 60000);
       const currentWpm = correctKeys / 5 / elapsedMins;
 
       let dmg = baseDamage;
+      if (overdriveRef.current) dmg *= 1.35;
       let isCrit = newCombo % 5 === 0 || chip.text.length >= 8;
       if (activeRelics.includes('long_word_crit') && chip.text.length >= 7) dmg *= 1.4;
       if (activeRelics.includes('first_strike') && newRoomWords === 1) {
@@ -512,23 +650,15 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setProjectile({
         id: projSeqRef.current++,
         fromHero: true,
-        color: isCrit ? '#fbbf24' : heroClassDef.color,
+        color: overdriveRef.current ? '#fbbf24' : isCrit ? '#fbbf24' : heroClassDef.color,
         isCrit,
       });
       spawnFloater(isCrit ? `CRIT -${dmg}!` : `-${dmg}`, isCrit ? '#fbbf24' : '#ffffff', 'enemy');
-
-      const nextEnemyHp = Math.max(0, enemyHpRef.current - dmg);
-      enemyHpRef.current = nextEnemyHp;
-      setEnemyHp(nextEnemyHp);
-      if (nextEnemyHp <= 0 && !transitioningRef.current) {
-        transitioningRef.current = true;
-        setMonsterAnim('defeated');
-        window.setTimeout(() => advanceOrWin(), 650);
-      }
+      applyEnemyDamage(dmg);
     },
     [
       activeRelics,
-      advanceOrWin,
+      applyEnemyDamage,
       baseDamage,
       castClassSpell,
       combo,
@@ -548,7 +678,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     ]
   );
 
-  // Global keyboard handler
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (summary || relicDraft || transitioningRef.current) return;
@@ -557,10 +686,16 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'Escape') {
-        setTyped('');
-        setLockedWordId(null);
+        if (typed) {
+          setTyped('');
+          setLockedWordId(null);
+        } else {
+          setPaused((p) => !p);
+        }
         return;
       }
+
+      if (pausedRef.current) return;
 
       if (e.key === 'Tab' && spellCharge >= 100) {
         e.preventDefault();
@@ -583,22 +718,18 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         const match = wordsOnScreen.find(
           (w) => w.text.toLowerCase() === typed.trim().toLowerCase()
         );
-        if (match) {
-          completeWord(match);
-        }
+        if (match) completeWord(match);
         return;
       }
 
       if (e.key.length === 1) {
         e.preventDefault();
-        const ch = e.key;
-        const candidateStr = typed + ch;
+        const candidateStr = typed + e.key;
         setTotalKeys((k) => k + 1);
 
         let targetChip = lockedWordId
           ? wordsOnScreen.find((w) => w.id === lockedWordId)
           : undefined;
-
         if (!targetChip || !targetChip.text.toLowerCase().startsWith(candidateStr.toLowerCase())) {
           targetChip = wordsOnScreen.find((w) =>
             w.text.toLowerCase().startsWith(candidateStr.toLowerCase())
@@ -614,7 +745,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             completeWord(targetChip);
           }
         } else {
-          // Mistake
           soundEngine.playError();
           setShakeUi(true);
           window.setTimeout(() => setShakeUi(false), 200);
@@ -650,7 +780,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const liveAcc = totalKeys > 0 ? Math.round((correctKeys / totalKeys) * 100) : 100;
 
   return (
-    <div className={`relative h-screen w-full overflow-hidden bg-[#090b12] ${shakeUi ? 'animate-shake' : ''}`}>
+    <div
+      className={`relative h-screen w-full overflow-hidden bg-[#090b12] ${
+        shakeUi ? 'animate-shake' : ''
+      }`}
+    >
       {/* Full-bleed 3D Battle Arena */}
       <div className="absolute inset-0">
         <BattleScene
@@ -664,6 +798,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           projectile={projectile}
           shakeKey={shakeKey}
           timeFrozen={timeFrozen}
+          hasShield={heroShield > 0}
+          overdrive={overdrive}
+          bossEnraged={bossEnraged || isWorldBoss}
         />
       </div>
 
@@ -692,7 +829,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                   style={{ width: `${Math.max(0, Math.min(100, (heroHp / maxHp) * 100))}%` }}
                 />
               </div>
-              {/* Spell Gauge */}
               <div className="flex items-center gap-2">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
                   <div
@@ -718,13 +854,20 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             {/* Center Room & Metrics */}
             <div className="flex flex-col items-center text-center">
               <div className="text-[10px] font-bold tracking-widest text-amber-300 uppercase">
-                {config.title} • {roomIndex + 1}/{config.rooms.length}
+                {isWorldBoss
+                  ? `${config.title} • ${raidTimeLeft}s`
+                  : `${config.title} • ${roomIndex + 1}/${config.rooms.length}`}
               </div>
               <div className="mt-0.5 flex items-center gap-3 font-mono-game text-xs font-bold">
                 <span className="text-amber-300">{liveWpm} WPM</span>
                 <span className="text-emerald-300">{liveAcc}%</span>
-                <span className="flex items-center gap-0.5 text-orange-300">
+                <span
+                  className={`flex items-center gap-0.5 ${
+                    overdrive ? 'animate-pulse text-amber-300' : 'text-orange-300'
+                  }`}
+                >
                   <Flame className="h-3.5 w-3.5" /> x{combo}
+                  {overdrive && <span className="ml-1 text-[9px]">OVERDRIVE</span>}
                 </span>
               </div>
             </div>
@@ -732,20 +875,30 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             {/* Enemy Status */}
             <div className="w-1/3 space-y-1.5">
               <div className="flex items-center justify-between text-xs font-bold">
-                <span className="font-mono-game text-rose-300">
-                  {enemyHp}/{enemyMaxHp}
+                <span className="font-mono-game text-fuchsia-300">
+                  {isWorldBoss ? `${totalDamageDealt} DMG` : `${enemyHp}/${enemyMaxHp}`}
                 </span>
                 <span className={enemyDef.isBoss ? 'text-amber-300' : 'text-white'}>
-                  {enemyDef.name[lang]}
+                  {bossEnraged ? `🔥 ${enemyDef.name[lang]}` : enemyDef.name[lang]}
                 </span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-slate-800">
                 <div
                   className="ml-auto h-full rounded-full bg-gradient-to-l from-rose-500 to-orange-500 transition-all duration-200"
-                  style={{ width: `${Math.max(0, Math.min(100, (enemyHp / enemyMaxHp) * 100))}%` }}
+                  style={{
+                    width: isWorldBoss
+                      ? `${Math.max(0, (raidTimeLeft / 60) * 100)}%`
+                      : `${Math.max(0, Math.min(100, (enemyHp / enemyMaxHp) * 100))}%`,
+                  }}
                 />
               </div>
-              <div className="flex justify-end">
+              <div className="flex items-center justify-end gap-3">
+                <button
+                  onClick={() => setPaused((p) => !p)}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-amber-300"
+                >
+                  <Pause className="h-3 w-3" /> Pause
+                </button>
                 <button
                   onClick={onExit}
                   className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-white"
@@ -757,7 +910,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             </div>
           </div>
 
-          {/* Active Relics Strip */}
           {activeRelics.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-700/40 pt-2">
               {activeRelics.map((rk) => {
@@ -796,7 +948,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       </div>
 
       {/* Floating Word Targets */}
-      {!relicDraft && !summary && (
+      {!relicDraft && !summary && !paused && (
         <div className="pointer-events-none absolute inset-0 z-10">
           {wordsOnScreen.map((chip) => {
             const pos = SLOT_POSITIONS[chip.slot] ?? SLOT_POSITIONS[0];
@@ -810,7 +962,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
               <div
                 key={chip.id}
                 className={`animate-pop-in absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border px-3.5 py-2 backdrop-blur-md transition ${
-                  chip.isSpell
+                  chip.isHeal
+                    ? 'border-emerald-400 bg-emerald-950/90 shadow-[0_0_20px_rgba(52,211,153,0.45)]'
+                    : chip.isSpell
                     ? 'border-amber-300 bg-amber-950/85 shadow-[0_0_24px_rgba(251,191,36,0.5)]'
                     : urgent
                     ? 'animate-urgent border-rose-500 bg-rose-950/90'
@@ -820,6 +974,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 }`}
                 style={{ top: pos.top, left: pos.left }}
               >
+                {chip.isHeal && (
+                  <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-extrabold tracking-wider text-emerald-300 uppercase">
+                    <Heart className="h-2.5 w-2.5" /> {lang === 'fr' ? 'SOIN' : 'HEAL'}
+                  </div>
+                )}
                 {chip.isSpell && (
                   <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-extrabold tracking-wider text-amber-300 uppercase">
                     <Sparkles className="h-2.5 w-2.5" /> {lang === 'fr' ? 'SORT' : 'SPELL'}
@@ -827,7 +986,15 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 )}
                 <div className="font-mono-game text-lg font-bold tracking-wide sm:text-xl">
                   <span className="text-emerald-400">{chip.text.slice(0, matchedLen)}</span>
-                  <span className={chip.isSpell ? 'text-amber-200' : 'text-white'}>
+                  <span
+                    className={
+                      chip.isHeal
+                        ? 'text-emerald-200'
+                        : chip.isSpell
+                        ? 'text-amber-200'
+                        : 'text-white'
+                    }
+                  >
                     {chip.text.slice(matchedLen)}
                   </span>
                 </div>
@@ -838,6 +1005,8 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                         ? 'bg-cyan-400'
                         : urgent
                         ? 'bg-rose-500'
+                        : chip.isHeal
+                        ? 'bg-emerald-400'
                         : chip.isSpell
                         ? 'bg-amber-400'
                         : 'bg-emerald-400'
@@ -852,7 +1021,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       )}
 
       {/* Bottom Live Typing Bar */}
-      {!relicDraft && !summary && (
+      {!relicDraft && !summary && !paused && (
         <div className="pointer-events-none fixed bottom-6 left-4 right-4 z-20 mx-auto max-w-md">
           <div className="glass-panel rounded-2xl px-5 py-3 text-center">
             <div className="font-mono-game text-lg font-bold text-amber-300">
@@ -863,6 +1032,32 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                     : 'Type the words on screen to attack!'}
                 </span>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pause Overlay */}
+      {paused && !summary && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="glass-panel animate-pop-in w-full max-w-xs rounded-2xl p-6 text-center">
+            <h2 className="font-fantasy text-2xl font-bold text-white">
+              {lang === 'fr' ? 'Pause' : 'Paused'}
+            </h2>
+            <div className="mt-5 flex flex-col gap-2.5">
+              <button
+                onClick={() => setPaused(false)}
+                className="flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                {lang === 'fr' ? 'Reprendre' : 'Resume'}
+              </button>
+              <button
+                onClick={onExit}
+                className="rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                {lang === 'fr' ? 'Abandonner' : 'Abandon'}
+              </button>
             </div>
           </div>
         </div>
@@ -918,7 +1113,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
               }`}
             />
             <h2 className="font-fantasy mt-2 text-3xl font-bold text-white">
-              {summary.victory
+              {isWorldBoss
+                ? lang === 'fr'
+                  ? 'Assaut terminé !'
+                  : 'Raid Complete!'
+                : summary.victory
                 ? lang === 'fr'
                   ? 'Victoire !'
                   : 'Victory!'
@@ -937,9 +1136,13 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
             <div className="mt-5 grid grid-cols-3 gap-2">
               <div className="rounded-xl bg-slate-900/80 p-3">
-                <div className="text-[10px] text-slate-400">WPM</div>
+                <div className="text-[10px] text-slate-400">
+                  {summary.totalDamageDealt !== undefined ? 'DMG' : 'WPM'}
+                </div>
                 <div className="font-mono-game text-xl font-bold text-amber-300">
-                  {summary.wpm}
+                  {summary.totalDamageDealt !== undefined
+                    ? summary.totalDamageDealt
+                    : summary.wpm}
                 </div>
               </div>
               <div className="rounded-xl bg-slate-900/80 p-3">

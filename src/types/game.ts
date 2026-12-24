@@ -7,13 +7,15 @@ export type EnemyId =
   | 'ember_elemental'
   | 'stone_golem'
   | 'number_lich'
-  | 'obsidian_dragon';
+  | 'obsidian_dragon'
+  | 'ink_titan';
 export type Lang = 'fr' | 'en';
-export type GameMode = 'daily' | 'dungeon' | 'boss' | 'quest' | 'training';
-export type WordPool = 'simple' | 'punctuation' | 'numbers' | 'code';
+export type GameMode = 'daily' | 'dungeon' | 'boss' | 'quest' | 'training' | 'world_boss';
+export type WordPool = 'simple' | 'punctuation' | 'numbers' | 'code' | 'quotes';
 export type ViewId =
   | 'sanctuary'
   | 'daily'
+  | 'world_boss'
   | 'expeditions'
   | 'bosses'
   | 'quests'
@@ -212,7 +214,7 @@ export interface DailyRunConfig {
 }
 
 export interface ActiveCombatConfig {
-  mode: 'daily' | 'dungeon' | 'boss' | 'quest';
+  mode: 'daily' | 'dungeon' | 'boss' | 'quest' | 'world_boss';
   biome: BiomeId;
   title: string;
   subtitle?: string;
@@ -223,6 +225,8 @@ export interface ActiveCombatConfig {
   bossId?: EnemyId;
   modifiers?: DailyModifier[];
   dateKey?: string;
+  isWorldBoss?: boolean;
+  weekKey?: string;
 }
 
 export interface RunSummary {
@@ -241,6 +245,7 @@ export interface RunSummary {
   lootItemKey: string | null;
   biomeOrTarget: string;
   streakUpdated?: number;
+  totalDamageDealt?: number;
 }
 
 export interface RunHistoryEntry {
@@ -261,8 +266,50 @@ export interface RunHistoryEntry {
 }
 
 export interface UserProgressRow {
-  progress_type: 'quest' | 'boss' | 'daily_quest';
+  progress_type: 'quest' | 'boss' | 'daily_quest' | 'achievement' | 'wb_milestone';
   target_key: string;
   completed_on: string;
   best_wpm: number;
+}
+
+export interface WorldBossMilestone {
+  id: string;
+  damageRequired: number;
+  rewardGold: number;
+  rewardInk: number;
+  rewardXp: number;
+  lootItemKey?: string;
+}
+
+export interface WorldBossConfig {
+  weekKey: string;
+  bossId: EnemyId;
+  biomeId: BiomeId;
+  totalHp: number;
+  modifiers: DailyModifier[];
+  milestones: WorldBossMilestone[];
+  title: Record<Lang, string>;
+}
+
+export interface WorldBossHit {
+  id?: number;
+  week_key: string;
+  user_id: string;
+  username: string;
+  hero_class: HeroClass;
+  damage: number;
+  wpm: number;
+  created_at: string;
+}
+
+export interface AchievementDef {
+  id: string;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  rewardGold: number;
+  rewardInk: number;
+  rewardXp: number;
+  target: number;
+  color: string;
+  category: 'combat' | 'speed' | 'progression';
 }

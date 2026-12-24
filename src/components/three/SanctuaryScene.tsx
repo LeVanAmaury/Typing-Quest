@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { BIOMES } from '../../data/gameData';
-import type { BiomeId, BuildingId, HeroClass } from '../../types/game';
+import type { BiomeId, BuildingId, HeroClass, Lang } from '../../types/game';
 import { HeroModel } from './HeroModel';
 
 interface SanctuarySceneProps {
@@ -14,7 +14,63 @@ interface SanctuarySceneProps {
   forgeLevel: number;
   libraryLevel: number;
   towerLevel: number;
+  lang?: Lang;
   onSelectBuilding?: (id: BuildingId) => void;
+  onOpenWorldBoss?: () => void;
+}
+
+function WorldBossPortal({ onClick }: { onClick?: () => void }) {
+  const ringRef = useRef<THREE.Mesh>(null);
+  const beaconRef = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (ringRef.current) {
+      ringRef.current.rotation.z = t * 1.4;
+    }
+    if (beaconRef.current) {
+      beaconRef.current.position.y = 2.65 + Math.sin(t * 3.2) * 0.14;
+      beaconRef.current.rotation.y = t * 1.8;
+    }
+  });
+  return (
+    <group
+      position={[2.6, 0, 2.25]}
+      rotation={[0, -0.75, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+    >
+      {/* Stone Arch Pillars */}
+      <mesh position={[-0.78, 1.0, 0]} castShadow>
+        <boxGeometry args={[0.32, 2.0, 0.36]} />
+        <meshStandardMaterial color="#1e1b4b" roughness={0.6} metalness={0.4} />
+      </mesh>
+      <mesh position={[0.78, 1.0, 0]} castShadow>
+        <boxGeometry args={[0.32, 2.0, 0.36]} />
+        <meshStandardMaterial color="#1e1b4b" roughness={0.6} metalness={0.4} />
+      </mesh>
+      <mesh position={[0, 2.05, 0]} castShadow>
+        <boxGeometry args={[1.95, 0.32, 0.42]} />
+        <meshStandardMaterial color="#312e81" roughness={0.5} metalness={0.5} />
+      </mesh>
+      {/* Rotating Vortex */}
+      <mesh ref={ringRef} position={[0, 1.05, 0]}>
+        <torusGeometry args={[0.62, 0.08, 6, 20]} />
+        <meshStandardMaterial color="#f472b6" emissive="#e879f9" emissiveIntensity={2.5} />
+      </mesh>
+      <mesh position={[0, 1.05, 0]}>
+        <circleGeometry args={[0.56, 20]} />
+        <meshBasicMaterial color="#4c1d95" transparent opacity={0.65} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Floating Crown Beacon (zero DOM portal) */}
+      <mesh ref={beaconRef} position={[0, 2.65, 0]}>
+        <octahedronGeometry args={[0.24, 0]} />
+        <meshStandardMaterial color="#f472b6" emissive="#f472b6" emissiveIntensity={2.8} />
+      </mesh>
+      <pointLight position={[0, 1.1, 0.4]} color="#e879f9" intensity={2.0} distance={6} />
+    </group>
+  );
 }
 
 function Campfire() {
@@ -273,6 +329,7 @@ export function SanctuaryScene({
   libraryLevel,
   towerLevel,
   onSelectBuilding,
+  onOpenWorldBoss,
 }: SanctuarySceneProps) {
   const biome = BIOMES[biomeTheme] || BIOMES.forest;
   const treeTint =
@@ -333,6 +390,7 @@ export function SanctuaryScene({
         <ForgeBuilding level={forgeLevel} onClick={() => onSelectBuilding?.('forge')} />
         <LibraryBuilding level={libraryLevel} onClick={() => onSelectBuilding?.('library')} />
         <TowerBuilding level={towerLevel} onClick={() => onSelectBuilding?.('tower')} />
+        <WorldBossPortal onClick={onOpenWorldBoss} />
 
         {/* Decorative Stylized Pines */}
         <PineTree position={[-5.1, 0, -0.2]} scale={0.95} tint={treeTint} />

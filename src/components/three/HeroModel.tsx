@@ -14,6 +14,8 @@ interface HeroModelProps {
   position?: [number, number, number];
   rotationY?: number;
   scale?: number;
+  hasShield?: boolean;
+  overdrive?: boolean;
 }
 
 export function HeroModel({
@@ -24,11 +26,15 @@ export function HeroModel({
   position = [0, 0, 0],
   rotationY = 0,
   scale = 1,
+  hasShield = false,
+  overdrive = false,
 }: HeroModelProps) {
   const rootRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
+  const capeRef = useRef<THREE.Mesh>(null);
+  const slashRef = useRef<THREE.Mesh>(null);
   const auraRef = useRef<THREE.Group>(null);
   const staffCrystalRef = useRef<THREE.Mesh>(null);
   const animTimer = useRef(0);
@@ -99,8 +105,20 @@ export function HeroModel({
     }
 
     if (auraRef.current) {
-      auraRef.current.rotation.y = t * 1.4;
+      auraRef.current.rotation.y = t * (overdrive ? 3.0 : 1.4);
       auraRef.current.rotation.x = Math.sin(t * 0.8) * 0.18;
+    }
+    if (capeRef.current) {
+      capeRef.current.rotation.x = 0.2 + Math.sin(t * 3.8) * (animState === 'attack' ? 0.22 : 0.08);
+    }
+    if (slashRef.current) {
+      const showSlash = animState === 'attack' && animTimer.current < 0.28;
+      slashRef.current.visible = showSlash;
+      if (showSlash) {
+        const sp = animTimer.current / 0.28;
+        slashRef.current.rotation.z = -1.2 + sp * 2.4;
+        slashRef.current.scale.setScalar(0.8 + sp * 0.6);
+      }
     }
     if (staffCrystalRef.current) {
       staffCrystalRef.current.rotation.y = t * 2.5;
@@ -114,6 +132,41 @@ export function HeroModel({
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <circleGeometry args={[0.72, 24]} />
         <meshBasicMaterial color="#000000" transparent opacity={0.38} />
+      </mesh>
+
+      {/* Overdrive Golden Ring */}
+      {overdrive && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
+          <ringGeometry args={[0.88, 1.08, 32]} />
+          <meshBasicMaterial color="#fbbf24" transparent opacity={0.85} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+
+      {/* Translucent Shield Bubble */}
+      {hasShield && (
+        <mesh position={[0, 1.0, 0]}>
+          <icosahedronGeometry args={[1.18, 1]} />
+          <meshStandardMaterial
+            color="#38bdf8"
+            emissive="#38bdf8"
+            emissiveIntensity={0.45}
+            transparent
+            opacity={0.18}
+            wireframe
+          />
+        </mesh>
+      )}
+
+      {/* Dynamic Slash Arc during attack */}
+      <mesh ref={slashRef} position={[0.45, 1.15, 0.65]} rotation={[0.2, 0.3, 0]} visible={false}>
+        <torusGeometry args={[0.92, 0.09, 6, 18, Math.PI * 0.85]} />
+        <meshStandardMaterial
+          color={overdrive ? '#fbbf24' : weaponColor}
+          emissive={overdrive ? '#fbbf24' : weaponColor}
+          emissiveIntensity={2.8}
+          transparent
+          opacity={0.9}
+        />
       </mesh>
 
       {/* Orbiting Aura Particles */}
@@ -185,7 +238,7 @@ export function HeroModel({
         </mesh>
 
         {/* Cape */}
-        <mesh position={[0, 0.86, -0.28]} rotation={[0.18, 0, 0]} castShadow>
+        <mesh ref={capeRef} position={[0, 0.86, -0.28]} rotation={[0.18, 0, 0]} castShadow>
           <boxGeometry args={[0.68, 0.95, 0.08]} />
           <meshStandardMaterial color={cloakColor} roughness={0.85} />
         </mesh>

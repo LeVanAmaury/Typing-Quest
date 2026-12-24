@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BIOMES, ENEMIES, getDailyRunConfig } from './data/gameData';
+import { BIOMES, ENEMIES, getDailyRunConfig, getWeeklyWorldBoss } from './data/gameData';
 import { GameStoreProvider, useGameStore } from './hooks/useGameStore';
 import { AuthModal } from './components/ui/AuthModal';
 import { BossesView } from './components/ui/BossesView';
@@ -11,6 +11,7 @@ import { QuestsView } from './components/ui/QuestsView';
 import { SanctuaryOverlay } from './components/ui/SanctuaryOverlay';
 import { TopBar } from './components/ui/TopBar';
 import { TrainingView } from './components/ui/TrainingView';
+import { WorldBossView } from './components/ui/WorldBossView';
 import type { ActiveCombatConfig, BiomeId, EnemyId, QuestDef, ViewId } from './types/game';
 
 function TypingQuestApp() {
@@ -77,6 +78,21 @@ function TypingQuestApp() {
     });
   };
 
+  const handleStartWorldBoss = () => {
+    const wb = getWeeklyWorldBoss();
+    const boss = ENEMIES[wb.bossId];
+    launchCombat({
+      mode: 'world_boss',
+      biome: wb.biomeId,
+      title: boss.name[lang],
+      rooms: [wb.bossId],
+      wordPool: BIOMES[wb.biomeId].wordPool,
+      modifiers: wb.modifiers,
+      isWorldBoss: true,
+      weekKey: wb.weekKey,
+    });
+  };
+
   if (isLoading) {
     return (
       <div className="flex h-screen w-full flex-col items-center justify-center bg-[#090b12] text-amber-300">
@@ -102,6 +118,7 @@ function TypingQuestApp() {
         <SanctuaryOverlay onNavigate={setView} onStartDaily={handleStartDaily} />
       )}
       {view === 'daily' && <DailyRunView onStartDaily={handleStartDaily} />}
+      {view === 'world_boss' && <WorldBossView onStartWorldBoss={handleStartWorldBoss} />}
       {view === 'expeditions' && <ExpeditionsView onStartBiome={handleStartBiome} />}
       {view === 'bosses' && <BossesView onStartBoss={handleStartBoss} />}
       {view === 'quests' && <QuestsView onStartQuest={handleStartQuest} />}

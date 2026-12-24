@@ -3,20 +3,33 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import {
   Check,
+  CheckCircle2,
   Coins,
+  Gift,
   Plus,
   Shield,
   Sparkles,
   Sword,
   Trophy,
 } from 'lucide-react';
-import { CLASSES, SHOP_ITEMS, getXpForNextLevel } from '../../data/gameData';
+import { ACHIEVEMENTS, CLASSES, SHOP_ITEMS, getXpForNextLevel } from '../../data/gameData';
 import { useGameStore } from '../../hooks/useGameStore';
 import type { HeroClass, ItemCategory } from '../../types/game';
 import { HeroModel } from '../three/HeroModel';
 
 export function HeroProfileView() {
-  const { profile, inventory, upgradeStat, setHeroClass, buyOrEquipItem } = useGameStore();
+  const {
+    profile,
+    inventory,
+    runHistory,
+    myWorldBossDamage,
+    upgradeStat,
+    setHeroClass,
+    buyOrEquipItem,
+    claimAchievement,
+    isBossDefeated,
+    isAchievementClaimed,
+  } = useGameStore();
   const lang = profile.preferred_lang;
   const [tab, setTab] = useState<ItemCategory>('weapon');
   const xpNeeded = getXpForNextLevel(profile.level);
@@ -297,6 +310,100 @@ export function HeroProfileView() {
               })}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Achievements Section */}
+      <div className="glass-panel rounded-2xl p-5">
+        <div className="mb-4 flex items-center gap-2">
+          <Trophy className="h-5 w-5 text-amber-400" />
+          <h2 className="font-fantasy text-xl font-bold text-white">
+            {lang === 'fr' ? 'Succès & Exploits' : 'Achievements'}
+          </h2>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {ACHIEVEMENTS.map((ach) => {
+            const getProgressVal = () => {
+              switch (ach.id) {
+                case 'ach_first_win':
+                  return runHistory.some((r) => r.victory && r.mode !== 'training') ? 1 : 0;
+                case 'ach_wpm_50':
+                case 'ach_wpm_80':
+                  return profile.best_wpm;
+                case 'ach_combo_20':
+                  return runHistory.reduce((m, r) => Math.max(m, r.max_combo || 0), 0);
+                case 'ach_words_500':
+                  return profile.total_words_typed;
+                case 'ach_golem_slayer':
+                  return isBossDefeated('stone_golem') ? 1 : 0;
+                case 'ach_dragon_slayer':
+                  return isBossDefeated('obsidian_dragon') ? 1 : 0;
+                case 'ach_camp_architect':
+                  return (
+                    profile.camp_forge_level +
+                    profile.camp_library_level +
+                    profile.camp_tower_level
+                  );
+                case 'ach_daily_streak_3':
+                  return profile.streak_days;
+                case 'ach_titan_hunter':
+                  return myWorldBossDamage;
+                default:
+                  return 0;
+              }
+            };
+            const val = getProgressVal();
+            const pct = Math.min(100, Math.round((val / ach.target) * 100));
+            const done = val >= ach.target;
+            const claimed = isAchievementClaimed(ach.id);
+
+            return (
+              <div
+                key={ach.id}
+                className="flex flex-col justify-between rounded-xl border border-slate-700/50 bg-slate-900/70 p-3.5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold" style={{ color: ach.color }}>
+                      {ach.name[lang]}
+                    </span>
+                    {claimed && <CheckCircle2 className="h-4 w-4 text-emerald-400" />}
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">{ach.desc[lang]}</p>
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${pct}%`, backgroundColor: ach.color }}
+                      />
+                    </div>
+                    <span className="font-mono-game text-[10px] text-slate-400">
+                      {Math.min(val, ach.target)}/{ach.target}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between border-t border-slate-700/30 pt-2">
+                  <span className="text-[10px] font-bold text-amber-300">
+                    +{ach.rewardGold}g • +{ach.rewardInk}i
+                  </span>
+                  {claimed ? (
+                    <span className="text-[10px] font-bold text-emerald-400">
+                      {lang === 'fr' ? 'Réclamé' : 'Claimed'}
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => void claimAchievement(ach.id)}
+                      disabled={!done}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[10px] font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-35"
+                    >
+                      <Gift className="h-3 w-3" />
+                      {lang === 'fr' ? 'Réclamer' : 'Claim'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

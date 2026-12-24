@@ -1,4 +1,5 @@
 import type {
+  AchievementDef,
   BiomeDef,
   BiomeId,
   BuildingDef,
@@ -14,8 +15,15 @@ import type {
   RelicDef,
   RelicEffectKey,
   ShopItemDef,
+  WorldBossConfig,
 } from '../types/game';
-import { createSeededRng, getTodayDateKey, pickSeeded, shuffleSeeded } from '../lib/seededRandom';
+import {
+  createSeededRng,
+  getCurrentWeekKey,
+  getTodayDateKey,
+  pickSeeded,
+  shuffleSeeded,
+} from '../lib/seededRandom';
 
 export const CLASSES: Record<HeroClass, ClassDef> = {
   Berserker: {
@@ -305,6 +313,24 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     rewardInk: 100,
     biome: 'code_sanctuary',
   },
+  ink_titan: {
+    id: 'ink_titan',
+    name: { fr: 'Titan d’Encre', en: 'Ink Titan' },
+    title: { fr: 'Colosse Hebdomadaire', en: 'Weekly Raid Colossus' },
+    isBoss: true,
+    baseHp: 9999,
+    attackDamage: 24,
+    timerSeconds: 5.8,
+    spawnIntervalMs: 1750,
+    minLevel: 1,
+    primaryColor: '#1e1b4b',
+    secondaryColor: '#3b0764',
+    glowColor: '#f472b6',
+    rewardXp: 320,
+    rewardGold: 220,
+    rewardInk: 65,
+    biome: 'code_sanctuary',
+  },
 };
 
 export const BOSS_LIST: EnemyId[] = ['stone_golem', 'number_lich', 'obsidian_dragon'];
@@ -570,6 +596,17 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     color: '#fbbf24',
     value: 'solar',
   },
+  {
+    key: 'weapon_void',
+    category: 'weapon',
+    name: { fr: 'Lame du Vide', en: 'Voidblade' },
+    desc: { fr: 'Arme cosmique imprégnée d’encre du Titan.', en: 'Cosmic weapon infused with Titan ink.' },
+    costGold: 780,
+    costInk: 140,
+    rarity: 'legendary',
+    color: '#e879f9',
+    value: 'void',
+  },
   // Auras
   {
     key: 'aura_none',
@@ -615,6 +652,17 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     rarity: 'legendary',
     color: '#a855f7',
     value: 'stellar',
+  },
+  {
+    key: 'aura_lightning',
+    category: 'aura',
+    name: { fr: 'Aura Foudre', en: 'Storm Aura' },
+    desc: { fr: 'Arcs électriques cyan survoltés en 3D.', en: 'High-voltage cyan arcs orbiting in 3D.' },
+    costGold: 620,
+    costInk: 110,
+    rarity: 'legendary',
+    color: '#38bdf8',
+    value: 'lightning',
   },
   // Themes
   {
@@ -695,6 +743,17 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     rarity: 'legendary',
     color: '#22d3ee',
     value: 'Fléau du Dragon',
+  },
+  {
+    key: 'title_titan_hunter',
+    category: 'title',
+    name: { fr: 'Chasseur de Titan', en: 'Titan Hunter' },
+    desc: { fr: 'Décerné aux héros défiant le Titan d’Encre.', en: 'Awarded to heroes challenging the Ink Titan.' },
+    costGold: 600,
+    costInk: 120,
+    rarity: 'legendary',
+    color: '#f472b6',
+    value: 'Chasseur de Titan',
   },
 ];
 
@@ -877,6 +936,8 @@ export function getWeaponColor(weaponKey: string): string {
       return '#22d3ee';
     case 'weapon_gold':
       return '#fbbf24';
+    case 'weapon_void':
+      return '#e879f9';
     default:
       return '#cbd5e1';
   }
@@ -890,16 +951,165 @@ export function getAuraColor(auraKey: string): string | null {
       return '#34d399';
     case 'aura_stellar':
       return '#a855f7';
+    case 'aura_lightning':
+      return '#38bdf8';
     default:
       return null;
   }
 }
+
+export function getWeeklyWorldBoss(weekKey = getCurrentWeekKey()): WorldBossConfig {
+  const rng = createSeededRng(`world-boss:${weekKey}`);
+  const bossPool: EnemyId[] = ['ink_titan', 'obsidian_dragon', 'stone_golem'];
+  const bossId = weekKey === getCurrentWeekKey() && bossPool.includes('ink_titan')
+    ? 'ink_titan'
+    : pickSeeded(bossPool, rng);
+  const modifiers = shuffleSeeded(DAILY_MODIFIERS, rng).slice(0, 1);
+  return {
+    weekKey,
+    bossId,
+    biomeId: ENEMIES[bossId].biome,
+    totalHp: 25000,
+    modifiers,
+    title: {
+      fr: `Assaut Mondial — ${weekKey}`,
+      en: `World Raid — ${weekKey}`,
+    },
+    milestones: [
+      { id: `${weekKey}_m1`, damageRequired: 400, rewardGold: 120, rewardInk: 25, rewardXp: 150 },
+      { id: `${weekKey}_m2`, damageRequired: 1200, rewardGold: 220, rewardInk: 45, rewardXp: 260 },
+      { id: `${weekKey}_m3`, damageRequired: 2500, rewardGold: 360, rewardInk: 75, rewardXp: 400 },
+      {
+        id: `${weekKey}_m4`,
+        damageRequired: 5000,
+        rewardGold: 550,
+        rewardInk: 120,
+        rewardXp: 600,
+        lootItemKey: 'title_titan_hunter',
+      },
+    ],
+  };
+}
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  {
+    id: 'ach_first_win',
+    name: { fr: 'Premier Triomphe', en: 'First Triumph' },
+    desc: { fr: 'Remportez votre premier combat.', en: 'Win your very first battle.' },
+    rewardGold: 80,
+    rewardInk: 15,
+    rewardXp: 90,
+    target: 1,
+    color: '#34d399',
+    category: 'combat',
+  },
+  {
+    id: 'ach_wpm_50',
+    name: { fr: 'Plume Vive', en: 'Swift Quill' },
+    desc: { fr: 'Atteignez 50 WPM en record.', en: 'Reach a 50 WPM personal best.' },
+    rewardGold: 110,
+    rewardInk: 20,
+    rewardXp: 130,
+    target: 50,
+    color: '#fbbf24',
+    category: 'speed',
+  },
+  {
+    id: 'ach_wpm_80',
+    name: { fr: 'Virtuose du Clavier', en: 'Keyboard Virtuoso' },
+    desc: { fr: 'Atteignez 80 WPM en record.', en: 'Reach an 80 WPM personal best.' },
+    rewardGold: 260,
+    rewardInk: 55,
+    rewardXp: 300,
+    target: 80,
+    color: '#22d3ee',
+    category: 'speed',
+  },
+  {
+    id: 'ach_combo_20',
+    name: { fr: 'Rythme Parfait', en: 'Flawless Rhythm' },
+    desc: { fr: 'Atteignez un combo de 20 mots.', en: 'Reach a 20-word combo.' },
+    rewardGold: 150,
+    rewardInk: 30,
+    rewardXp: 180,
+    target: 20,
+    color: '#fb923c',
+    category: 'combat',
+  },
+  {
+    id: 'ach_words_500',
+    name: { fr: 'Scribe Infatigable', en: 'Tireless Scribe' },
+    desc: { fr: 'Tapez 500 mots au total.', en: 'Type 500 total words.' },
+    rewardGold: 200,
+    rewardInk: 45,
+    rewardXp: 240,
+    target: 500,
+    color: '#a78bfa',
+    category: 'progression',
+  },
+  {
+    id: 'ach_golem_slayer',
+    name: { fr: 'Briseur de Pierre', en: 'Stone Breaker' },
+    desc: { fr: 'Vainquez le Golem de Pierre.', en: 'Defeat the Stone Golem.' },
+    rewardGold: 140,
+    rewardInk: 28,
+    rewardXp: 170,
+    target: 1,
+    color: '#94a3b8',
+    category: 'combat',
+  },
+  {
+    id: 'ach_dragon_slayer',
+    name: { fr: 'Fléau du Dragon', en: 'Dragonbane' },
+    desc: { fr: 'Vainquez le Dragon d’Obsidienne.', en: 'Defeat the Obsidian Dragon.' },
+    rewardGold: 320,
+    rewardInk: 70,
+    rewardXp: 380,
+    target: 1,
+    color: '#22d3ee',
+    category: 'combat',
+  },
+  {
+    id: 'ach_camp_architect',
+    name: { fr: 'Bâtisseur du Sanctuaire', en: 'Sanctuary Architect' },
+    desc: { fr: 'Cumulez 6 niveaux de bâtiments au camp.', en: 'Reach 6 total camp building levels.' },
+    rewardGold: 180,
+    rewardInk: 35,
+    rewardXp: 210,
+    target: 6,
+    color: '#f97316',
+    category: 'progression',
+  },
+  {
+    id: 'ach_daily_streak_3',
+    name: { fr: 'Rituel Sacré', en: 'Sacred Ritual' },
+    desc: { fr: 'Atteignez une série de 3 jours.', en: 'Reach a 3-day daily streak.' },
+    rewardGold: 220,
+    rewardInk: 50,
+    rewardXp: 260,
+    target: 3,
+    color: '#fb923c',
+    category: 'progression',
+  },
+  {
+    id: 'ach_titan_hunter',
+    name: { fr: 'Chasseur de Titan', en: 'Titan Hunter' },
+    desc: { fr: 'Infligez 1 200 dégâts au Boss Mondial.', en: 'Deal 1,200 damage to the World Boss.' },
+    rewardGold: 280,
+    rewardInk: 65,
+    rewardXp: 340,
+    target: 1200,
+    color: '#f472b6',
+    category: 'combat',
+  },
+];
 
 export const UI_TEXT: Record<
   Lang,
   {
     navSanctuary: string;
     navDaily: string;
+    navWorldBoss: string;
     navExpeditions: string;
     navBosses: string;
     navQuests: string;
@@ -925,6 +1135,7 @@ export const UI_TEXT: Record<
   fr: {
     navSanctuary: 'Sanctuaire',
     navDaily: 'Jour',
+    navWorldBoss: 'Titan',
     navExpeditions: 'Expéditions',
     navBosses: 'Boss',
     navQuests: 'Quêtes',
@@ -949,6 +1160,7 @@ export const UI_TEXT: Record<
   en: {
     navSanctuary: 'Sanctuary',
     navDaily: 'Daily',
+    navWorldBoss: 'Titan',
     navExpeditions: 'Expeditions',
     navBosses: 'Bosses',
     navQuests: 'Quests',

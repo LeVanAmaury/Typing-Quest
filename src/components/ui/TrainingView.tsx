@@ -7,6 +7,14 @@ import type { Lang, WordPool } from '../../types/game';
 
 function generateWords(lang: Lang, pool: WordPool, count = 48): string[] {
   const src = WORDLISTS[lang][pool];
+  if (pool === 'quotes') {
+    const out: string[] = [];
+    const offset = Math.floor(Math.random() * src.length);
+    for (let i = 0; i < count; i++) {
+      out.push(src[(offset + i) % src.length]);
+    }
+    return out;
+  }
   const out: string[] = [];
   for (let i = 0; i < count; i++) {
     out.push(src[Math.floor(Math.random() * src.length)]);
@@ -18,7 +26,7 @@ export function TrainingView() {
   const { profile, runHistory, recordRunResult, showToast } = useGameStore();
   const [practiceLang, setPracticeLang] = useState<Lang>(profile.preferred_lang);
   const [pool, setPool] = useState<WordPool>('simple');
-  const [duration, setDuration] = useState<30 | 60>(30);
+  const [duration, setDuration] = useState<30 | 60 | 0>(30);
 
   const [words, setWords] = useState<string[]>(() => generateWords(profile.preferred_lang, 'simple', 55));
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -51,9 +59,9 @@ export function TrainingView() {
     [practiceLang, pool, duration]
   );
 
-  // Timer tick
+  // Timer tick (skipped in Zen / duration=0 mode)
   useEffect(() => {
-    if (!startedAt || finished) return;
+    if (!startedAt || finished || duration === 0) return;
     const id = window.setInterval(() => {
       const elapsed = (Date.now() - startedAt) / 1000;
       const rem = Math.max(0, duration - elapsed);
@@ -200,7 +208,7 @@ export function TrainingView() {
           </div>
 
           <div className="flex rounded-xl bg-slate-900/90 p-1 text-xs">
-            {(['simple', 'punctuation', 'numbers', 'code'] as WordPool[]).map((p) => (
+            {(['simple', 'punctuation', 'numbers', 'code', 'quotes'] as WordPool[]).map((p) => (
               <button
                 key={p}
                 onClick={() => {
@@ -211,13 +219,13 @@ export function TrainingView() {
                   pool === p ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {p}
+                {p === 'quotes' ? (lang === 'fr' ? 'phrases' : 'quotes') : p}
               </button>
             ))}
           </div>
 
           <div className="flex rounded-xl bg-slate-900/90 p-1 text-xs">
-            {([30, 60] as const).map((d) => (
+            {([30, 60, 0] as const).map((d) => (
               <button
                 key={d}
                 onClick={() => {
@@ -228,7 +236,7 @@ export function TrainingView() {
                   duration === d ? 'bg-purple-500 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {d}s
+                {d === 0 ? 'Zen' : `${d}s`}
               </button>
             ))}
           </div>
@@ -236,7 +244,7 @@ export function TrainingView() {
       </div>
 
       {/* Live Metrics */}
-      <div className="grid grid-cols-3 gap-3 sm:max-w-md">
+      <div className="grid grid-cols-4 gap-3 sm:max-w-lg">
         <div className="glass-card rounded-xl p-3 text-center">
           <div className="text-[10px] font-semibold text-slate-400 uppercase">WPM</div>
           <div className="font-mono-game text-2xl font-bold text-amber-300">{liveWpm}</div>
@@ -249,9 +257,17 @@ export function TrainingView() {
         </div>
         <div className="glass-card rounded-xl p-3 text-center">
           <div className="text-[10px] font-semibold text-slate-400 uppercase">
-            {lang === 'fr' ? 'Temps' : 'Time'}
+            {duration === 0 ? 'Mode' : lang === 'fr' ? 'Temps' : 'Time'}
           </div>
-          <div className="font-mono-game text-2xl font-bold text-cyan-300">{timeLeft}s</div>
+          <div className="font-mono-game text-2xl font-bold text-cyan-300">
+            {duration === 0 ? '∞' : `${timeLeft}s`}
+          </div>
+        </div>
+        <div className="glass-card rounded-xl p-3 text-center">
+          <div className="text-[10px] font-semibold text-slate-400 uppercase">Record</div>
+          <div className="font-mono-game text-2xl font-bold text-purple-300">
+            {profile.best_wpm}
+          </div>
         </div>
       </div>
 

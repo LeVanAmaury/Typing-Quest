@@ -102,6 +102,28 @@ class SoundEngine {
       this.tone(freq, freq * 1.02, 0.34, 'sine', 0.09, i * 0.08);
     });
   }
+
+  public playHeal() {
+    this.tone(523.25, 783.99, 0.22, 'sine', 0.09);
+    this.tone(659.25, 1046.5, 0.25, 'triangle', 0.07, 0.07);
+  }
+
+  public playOverdrive() {
+    const notes = [392, 523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, i) => {
+      this.tone(f, f * 1.08, 0.2, 'sawtooth', 0.055, i * 0.035);
+    });
+  }
+
+  public playBossPhase() {
+    this.tone(140, 55, 0.55, 'sawtooth', 0.13);
+    this.tone(210, 82, 0.45, 'square', 0.08, 0.08);
+  }
+
+  public playShieldBlock() {
+    this.tone(660, 420, 0.14, 'triangle', 0.09);
+    this.tone(880, 620, 0.12, 'sine', 0.07, 0.03);
+  }
 }
 
 export const soundEngine = new SoundEngine();

@@ -59,6 +59,16 @@ export const WORDLISTS: Record<Lang, Record<WordPool, string[]>> = {
       'three', 'canvas', 'shader', 'mesh', 'vector3', 'delta', 'speed', 'combo',
       'hp:100', 'id=1', 'a+b', 'fn()', 'arr[]', 'obj{}', 'env.KEY', 'npm',
     ],
+    quotes: [
+      'la', 'lame', 'runique', 'fend', 'les', 'ténèbres', 'sous', 'la', 'lune', 'noire.',
+      'chaque', 'lettre', 'forgée', 'avec', 'précision', 'devient', 'un', 'sort', 'invincible.',
+      'dans', 'le', 'sanctuaire', 'du', 'code,', 'les', 'anciens', 'murmurent', 'en', 'rythme.',
+      'celui', 'qui', 'maîtrise', 'son', 'clavier', 'ne', 'craint', 'ni', 'golem', 'ni', 'dragon.',
+      'la', 'forge', 'chante', 'quand', 'les', 'doigts', 'dansent', 'sans', 'hésiter.',
+      'un', 'seul', 'combo', 'parfait', 'vaut', 'mille', 'coups', 'maladroits.',
+      'les', 'étoiles', 'veillent', 'sur', 'le', 'héros', 'fidèle', 'à', 'son', 'rituel.',
+      'au', 'cœur', 'du', 'volcan,', 'le', 'feu', 'répond', 'à', 'la', 'vitesse.',
+    ],
   },
   en: {
     simple: [
@@ -114,6 +124,16 @@ export const WORDLISTS: Record<Lang, Record<WordPool, string[]>> = {
       'index', 'schema', 'git', 'push', 'commit', 'branch', 'vite', 'react',
       'three', 'canvas', 'shader', 'mesh', 'vector3', 'delta', 'speed', 'combo',
       'hp:100', 'id=1', 'a+b', 'fn()', 'arr[]', 'obj{}', 'env.KEY', 'npm',
+    ],
+    quotes: [
+      'the', 'runic', 'blade', 'slices', 'through', 'shadows', 'beneath', 'the', 'obsidian', 'moon.',
+      'every', 'keystroke', 'forged', 'with', 'precision', 'becomes', 'an', 'unstoppable', 'spell.',
+      'inside', 'the', 'code', 'sanctuary,', 'ancient', 'echoes', 'hum', 'in', 'perfect', 'rhythm.',
+      'one', 'who', 'masters', 'the', 'keyboard', 'fears', 'neither', 'golem', 'nor', 'dragon.',
+      'the', 'forge', 'sings', 'loudest', 'when', 'fingers', 'dance', 'without', 'hesitation.',
+      'a', 'single', 'flawless', 'combo', 'outshines', 'a', 'hundred', 'hasty', 'strikes.',
+      'the', 'stars', 'watch', 'over', 'every', 'hero', 'devoted', 'to', 'the', 'daily', 'ritual.',
+      'deep', 'within', 'the', 'volcano,', 'ember', 'and', 'focus', 'turn', 'into', 'legend.',
     ],
   },
 };

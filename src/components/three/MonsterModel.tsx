@@ -11,6 +11,7 @@ interface MonsterModelProps {
   animState?: MonsterAnimState;
   position?: [number, number, number];
   rotationY?: number;
+  enraged?: boolean;
 }
 
 export function MonsterModel({
@@ -18,17 +19,26 @@ export function MonsterModel({
   animState = 'idle',
   position = [0, 0, 0],
   rotationY = -Math.PI * 0.42,
+  enraged = false,
 }: MonsterModelProps) {
   const def = ENEMIES[enemyId];
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const leftWingRef = useRef<THREE.Mesh>(null);
   const rightWingRef = useRef<THREE.Mesh>(null);
+  const obelisksRef = useRef<THREE.Group>(null);
   const animTimer = useRef(0);
   const lastAnim = useRef<MonsterAnimState>('idle');
 
   const isBoss = def.isBoss;
-  const scaleBase = enemyId === 'obsidian_dragon' ? 1.28 : isBoss ? 1.45 : 1.05;
+  const scaleBase =
+    enemyId === 'ink_titan'
+      ? 1.5
+      : enemyId === 'obsidian_dragon'
+      ? 1.28
+      : isBoss
+      ? 1.45
+      : 1.05;
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
@@ -41,8 +51,14 @@ export function MonsterModel({
     const root = rootRef.current;
     const body = bodyRef.current;
     if (root && body) {
-      const hover = enemyId === 'wraith' || enemyId === 'number_lich' || enemyId === 'ember_elemental' || enemyId === 'obsidian_dragon';
-      let y = hover ? 0.38 + Math.sin(t * 2.5) * 0.16 : Math.abs(Math.sin(t * 2.2)) * 0.06;
+      const hover =
+        enemyId === 'wraith' ||
+        enemyId === 'number_lich' ||
+        enemyId === 'ember_elemental' ||
+        enemyId === 'obsidian_dragon' ||
+        enemyId === 'ink_titan';
+      const bobSpeed = enraged ? 4.2 : 2.5;
+      let y = hover ? 0.38 + Math.sin(t * bobSpeed) * 0.16 : Math.abs(Math.sin(t * (enraged ? 3.4 : 2.2))) * 0.06;
       let lungeX = 0;
       let rotZ = 0;
       let sc = scaleBase;
@@ -72,15 +88,18 @@ export function MonsterModel({
     }
 
     if (leftWingRef.current && rightWingRef.current) {
-      const flap = Math.sin(t * 5.2) * 0.45;
+      const flap = Math.sin(t * (enraged ? 7.0 : 5.2)) * 0.45;
       leftWingRef.current.rotation.z = 0.35 + flap;
       rightWingRef.current.rotation.z = -0.35 - flap;
+    }
+    if (obelisksRef.current) {
+      obelisksRef.current.rotation.y = t * (enraged ? 1.6 : 0.75);
     }
   });
 
   const hitFlash = animState === 'hit';
   const mainCol = hitFlash ? '#ffffff' : def.primaryColor;
-  const glowCol = def.glowColor;
+  const glowCol = enraged ? '#ef4444' : def.glowColor;
 
   return (
     <group ref={rootRef} position={position} rotation={[0, rotationY, 0]} scale={scaleBase}>
@@ -88,6 +107,12 @@ export function MonsterModel({
         <circleGeometry args={[isBoss ? 1.15 : 0.72, 24]} />
         <meshBasicMaterial color="#000000" transparent opacity={0.42} />
       </mesh>
+      {enraged && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
+          <ringGeometry args={[1.05, 1.32, 32]} />
+          <meshBasicMaterial color="#ef4444" transparent opacity={0.7} side={THREE.DoubleSide} />
+        </mesh>
+      )}
 
       <group ref={bodyRef}>
         {enemyId === 'goblin' && (
@@ -354,6 +379,63 @@ export function MonsterModel({
                 roughness={0.3}
               />
             </mesh>
+          </group>
+        )}
+
+        {enemyId === 'ink_titan' && (
+          <group>
+            {/* Colossal Torso */}
+            <mesh position={[0, 1.25, 0]} castShadow>
+              <dodecahedronGeometry args={[0.92, 0]} />
+              <meshStandardMaterial color={mainCol} metalness={0.7} roughness={0.25} />
+            </mesh>
+            {/* Cosmic Ink Core */}
+            <mesh position={[0, 1.25, 0.7]}>
+              <octahedronGeometry args={[0.3, 0]} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3.2} />
+            </mesh>
+            <mesh position={[0, 1.25, 0]} rotation={[Math.PI / 2.4, 0, 0]}>
+              <torusGeometry args={[1.25, 0.05, 6, 28]} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={1.8} />
+            </mesh>
+            {/* Shoulders & Giant Floating Arms */}
+            <mesh position={[-1.18, 1.15, 0.1]} rotation={[0.2, 0, 0.2]} castShadow>
+              <boxGeometry args={[0.5, 1.35, 0.5]} />
+              <meshStandardMaterial color={def.secondaryColor} metalness={0.6} roughness={0.3} />
+            </mesh>
+            <mesh position={[1.18, 1.15, 0.1]} rotation={[0.2, 0, -0.2]} castShadow>
+              <boxGeometry args={[0.5, 1.35, 0.5]} />
+              <meshStandardMaterial color={def.secondaryColor} metalness={0.6} roughness={0.3} />
+            </mesh>
+            {/* Head & Horned Rune Crown */}
+            <mesh position={[0, 2.2, 0.1]} castShadow>
+              <octahedronGeometry args={[0.52, 0]} />
+              <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.18} />
+            </mesh>
+            <mesh position={[0, 2.66, 0.1]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.48, 0.06, 6, 8]} />
+              <meshStandardMaterial color="#fbbf24" emissive="#fbbf24" emissiveIntensity={2.4} />
+            </mesh>
+            <mesh position={[-0.16, 2.22, 0.48]}>
+              <boxGeometry args={[0.16, 0.08, 0.06]} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3.5} />
+            </mesh>
+            <mesh position={[0.16, 2.22, 0.48]}>
+              <boxGeometry args={[0.16, 0.08, 0.06]} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3.5} />
+            </mesh>
+            {/* 4 Orbiting Monoliths */}
+            <group ref={obelisksRef} position={[0, 1.35, 0]}>
+              {[0, 1, 2, 3].map((i) => {
+                const a = (i / 4) * Math.PI * 2;
+                return (
+                  <mesh key={i} position={[Math.cos(a) * 1.45, Math.sin(i * 1.5) * 0.35, Math.sin(a) * 1.45]}>
+                    <boxGeometry args={[0.2, 0.72, 0.2]} />
+                    <meshStandardMaterial color="#0f172a" emissive={glowCol} emissiveIntensity={0.8} />
+                  </mesh>
+                );
+              })}
+            </group>
           </group>
         )}
       </group>

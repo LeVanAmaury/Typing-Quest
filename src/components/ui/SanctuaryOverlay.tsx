@@ -4,6 +4,7 @@ import {
   Calendar,
   Coins,
   Compass,
+  Crown,
   Flame,
   Hammer,
   Keyboard,
@@ -60,7 +61,9 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
           forgeLevel={profile.camp_forge_level}
           libraryLevel={profile.camp_library_level}
           towerLevel={profile.camp_tower_level}
+          lang={lang}
           onSelectBuilding={handleSelectBuilding3D}
+          onOpenWorldBoss={() => onNavigate('world_boss')}
         />
       </div>
 
@@ -95,23 +98,43 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
             </p>
 
             {/* Daily Run Quick Banner */}
-            <button
-              onClick={onStartDaily}
-              className="mt-4 flex w-full items-center justify-between rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-left text-slate-950 shadow-lg shadow-amber-500/25 transition hover:brightness-110"
-            >
-              <div>
-                <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider">
-                  <Calendar className="h-3.5 w-3.5" />
-                  {lang === 'fr' ? 'Donjon du Jour' : 'Daily Run'}
+            <div className="mt-4 space-y-2">
+              <button
+                onClick={onStartDaily}
+                className="flex w-full items-center justify-between rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-left text-slate-950 shadow-lg shadow-amber-500/25 transition hover:brightness-110"
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider">
+                    <Calendar className="h-3.5 w-3.5" />
+                    {lang === 'fr' ? 'Donjon du Jour' : 'Daily Run'}
+                  </div>
+                  <div className="text-xs font-semibold opacity-85">
+                    {daily.biome.name[lang]} • {daily.modifiers.map((m) => m.name[lang]).join(' + ')}
+                  </div>
                 </div>
-                <div className="text-xs font-semibold opacity-85">
-                  {daily.biome.name[lang]} • {daily.modifiers.map((m) => m.name[lang]).join(' + ')}
+                <span className="rounded-lg bg-slate-950/20 px-2.5 py-1 text-xs font-bold">
+                  {lang === 'fr' ? 'Lancer' : 'Play'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => onNavigate('world_boss')}
+                className="flex w-full items-center justify-between rounded-xl border border-fuchsia-400/40 bg-fuchsia-950/60 px-4 py-2.5 text-left text-fuchsia-200 transition hover:bg-fuchsia-900/60"
+              >
+                <div className="flex items-center gap-2">
+                  <Crown className="h-4 w-4 text-fuchsia-300" />
+                  <div>
+                    <div className="text-xs font-bold text-white">
+                      {lang === 'fr' ? 'Boss Mondial : Titan d’Encre' : 'World Boss: Ink Titan'}
+                    </div>
+                    <div className="text-[10px] text-fuchsia-300/90">
+                      {lang === 'fr' ? 'Assaut hebdo 60s • Paliers & butin' : 'Weekly 60s raid • Milestones'}
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <span className="rounded-lg bg-slate-950/20 px-2.5 py-1 text-xs font-bold">
-                {lang === 'fr' ? 'Lancer' : 'Play'}
-              </span>
-            </button>
+                <span className="text-[11px] font-bold text-fuchsia-300">→</span>
+              </button>
+            </div>
           </div>
         </div>
 

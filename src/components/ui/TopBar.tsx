@@ -2,6 +2,7 @@ import {
   Calendar,
   Coins,
   Compass,
+  Crown,
   Flame,
   Home,
   Keyboard,
@@ -32,6 +33,7 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
   const navItems: { id: ViewId; label: string; icon: typeof Home; badge?: boolean }[] = [
     { id: 'sanctuary', label: t.navSanctuary, icon: Home, badge: campPending.gold >= 15 },
     { id: 'daily', label: t.navDaily, icon: Calendar },
+    { id: 'world_boss', label: t.navWorldBoss, icon: Crown },
     { id: 'expeditions', label: t.navExpeditions, icon: Compass },
     { id: 'bosses', label: t.navBosses, icon: Skull },
     { id: 'quests', label: t.navQuests, icon: ScrollText },
