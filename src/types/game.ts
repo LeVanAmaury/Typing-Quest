@@ -1,0 +1,268 @@
+export type HeroClass = 'Berserker' | 'Tank' | 'Mage';
+export type BiomeId = 'forest' | 'cavern' | 'volcano' | 'code_sanctuary';
+export type EnemyId =
+  | 'goblin'
+  | 'skeleton'
+  | 'wraith'
+  | 'ember_elemental'
+  | 'stone_golem'
+  | 'number_lich'
+  | 'obsidian_dragon';
+export type Lang = 'fr' | 'en';
+export type GameMode = 'daily' | 'dungeon' | 'boss' | 'quest' | 'training';
+export type WordPool = 'simple' | 'punctuation' | 'numbers' | 'code';
+export type ViewId =
+  | 'sanctuary'
+  | 'daily'
+  | 'expeditions'
+  | 'bosses'
+  | 'quests'
+  | 'training'
+  | 'hero'
+  | 'combat';
+
+export interface Profile {
+  id: string;
+  username: string;
+  hero_class: HeroClass;
+  level: number;
+  xp: number;
+  skill_points: number;
+  stat_precision: number;
+  stat_speed: number;
+  stat_endurance: number;
+  stat_focus: number;
+  gold: number;
+  ink_shards: number;
+  streak_days: number;
+  last_daily_date: string | null;
+  best_wpm: number;
+  total_words_typed: number;
+  equipped_weapon: string;
+  equipped_aura: string;
+  equipped_title: string | null;
+  equipped_biome_theme: BiomeId;
+  camp_forge_level: number;
+  camp_library_level: number;
+  camp_tower_level: number;
+  last_camp_claim_at: string;
+  preferred_lang: Lang;
+  sound_enabled: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ClassDef {
+  id: HeroClass;
+  name: Record<Lang, string>;
+  role: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  bonusLabel: Record<Lang, string>;
+  spellName: Record<Lang, string>;
+  spellDesc: Record<Lang, string>;
+  color: string;
+  accent: string;
+  baseHp: number;
+  baseDamage: number;
+  xpMultiplier: number;
+  critMultiplier: number;
+  spellChargePerWord: number;
+  focusDiscount: number;
+}
+
+export interface BiomeDef {
+  id: BiomeId;
+  name: Record<Lang, string>;
+  subtitle: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  wordPool: WordPool;
+  focusRequired: number;
+  minLevel: number;
+  bossId: EnemyId;
+  enemies: EnemyId[];
+  skyColor: string;
+  fogColor: string;
+  groundColor: string;
+  accentColor: string;
+  ambientColor: string;
+  rewardGold: number;
+  rewardInk: number;
+  rewardXp: number;
+}
+
+export interface EnemyDef {
+  id: EnemyId;
+  name: Record<Lang, string>;
+  title?: Record<Lang, string>;
+  isBoss: boolean;
+  baseHp: number;
+  attackDamage: number;
+  timerSeconds: number;
+  spawnIntervalMs: number;
+  minLevel: number;
+  primaryColor: string;
+  secondaryColor: string;
+  glowColor: string;
+  rewardXp: number;
+  rewardGold: number;
+  rewardInk: number;
+  biome: BiomeId;
+}
+
+export type RelicEffectKey =
+  | 'long_word_crit'
+  | 'combo_heal'
+  | 'burn_dot'
+  | 'extra_time'
+  | 'double_hit_5'
+  | 'room_shield'
+  | 'mistake_forgiveness'
+  | 'gold_boost'
+  | 'spell_charge'
+  | 'speed_damage'
+  | 'first_strike'
+  | 'arcane_echo';
+
+export interface RelicDef {
+  id: RelicEffectKey;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  rarity: 'common' | 'rare' | 'epic';
+  icon: string;
+  color: string;
+}
+
+export interface QuestDef {
+  id: string;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  minLevel: number;
+  biome: BiomeId;
+  enemyId: EnemyId;
+  words: Record<Lang, string[]>;
+  rewardXp: number;
+  rewardGold: number;
+  rewardInk: number;
+  lootItemKey?: string;
+}
+
+export type DailyQuestKind = 'words' | 'wpm' | 'combat' | 'boss' | 'accuracy';
+
+export interface DailyQuestDef {
+  id: string;
+  kind: DailyQuestKind;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  target: number;
+  rewardXp: number;
+  rewardGold: number;
+  rewardInk: number;
+}
+
+export type ItemCategory = 'weapon' | 'aura' | 'title' | 'theme';
+
+export interface ShopItemDef {
+  key: string;
+  category: ItemCategory;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  costGold: number;
+  costInk: number;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+  color: string;
+  value: string;
+  free?: boolean;
+}
+
+export type BuildingId = 'forge' | 'library' | 'tower';
+
+export interface BuildingDef {
+  id: BuildingId;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  maxLevel: number;
+  baseCostGold: number;
+  baseCostInk: number;
+  goldPerHourPerLevel: number;
+  inkPerHourPerLevel: number;
+  bonusDesc: Record<Lang, string>;
+  color: string;
+}
+
+export interface DailyModifier {
+  id: string;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  color: string;
+  enemyHpMult?: number;
+  timerMult?: number;
+  rewardMult?: number;
+  doubleSpellWords?: boolean;
+  extraScoreMult?: number;
+}
+
+export interface DailyRunConfig {
+  dateKey: string;
+  biome: BiomeDef;
+  modifiers: DailyModifier[];
+  enemies: EnemyId[];
+  bossId: EnemyId;
+  relicSeeds: RelicEffectKey[];
+  title: Record<Lang, string>;
+}
+
+export interface ActiveCombatConfig {
+  mode: 'daily' | 'dungeon' | 'boss' | 'quest';
+  biome: BiomeId;
+  title: string;
+  subtitle?: string;
+  rooms: EnemyId[];
+  wordPool: WordPool;
+  customWords?: string[];
+  questId?: string;
+  bossId?: EnemyId;
+  modifiers?: DailyModifier[];
+  dateKey?: string;
+}
+
+export interface RunSummary {
+  mode: GameMode;
+  victory: boolean;
+  wpm: number;
+  accuracy: number;
+  score: number;
+  maxCombo: number;
+  wordsTyped: number;
+  xpEarned: number;
+  goldEarned: number;
+  inkEarned: number;
+  newLevel: number;
+  leveledUp: boolean;
+  lootItemKey: string | null;
+  biomeOrTarget: string;
+  streakUpdated?: number;
+}
+
+export interface RunHistoryEntry {
+  id?: number;
+  user_id: string;
+  username: string;
+  hero_class: HeroClass;
+  mode: GameMode;
+  biome_or_target: string;
+  run_date: string;
+  wpm: number;
+  accuracy: number;
+  score: number;
+  max_combo: number;
+  words_typed: number;
+  victory: boolean;
+  created_at: string;
+}
+
+export interface UserProgressRow {
+  progress_type: 'quest' | 'boss' | 'daily_quest';
+  target_key: string;
+  completed_on: string;
+  best_wpm: number;
+}

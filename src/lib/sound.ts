@@ -1,0 +1,107 @@
+import type { HeroClass } from '../types/game';
+
+class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private enabled = true;
+
+  public setEnabled(val: boolean) {
+    this.enabled = val;
+  }
+
+  private getCtx(): AudioContext | null {
+    if (!this.enabled || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private tone(
+    freq: number,
+    endFreq: number,
+    duration: number,
+    type: OscillatorType,
+    volume: number,
+    delay = 0
+  ) {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  public playKeystroke(combo = 0) {
+    const pitchBoost = Math.min(240, combo * 8);
+    this.tone(420 + pitchBoost, 240 + pitchBoost * 0.4, 0.045, 'triangle', 0.055);
+  }
+
+  public playError() {
+    this.tone(180, 95, 0.14, 'sawtooth', 0.09);
+  }
+
+  public playAttack(heroClass: HeroClass, isCrit = false) {
+    if (heroClass === 'Mage') {
+      this.tone(isCrit ? 880 : 620, isCrit ? 1320 : 320, 0.18, 'sine', 0.11);
+      this.tone(320, 180, 0.15, 'triangle', 0.07, 0.03);
+    } else if (heroClass === 'Tank') {
+      this.tone(isCrit ? 260 : 190, 75, 0.18, 'square', 0.08);
+      this.tone(480, 220, 0.12, 'triangle', 0.07);
+    } else {
+      this.tone(isCrit ? 420 : 300, 110, 0.16, 'sawtooth', 0.09);
+      if (isCrit) {
+        this.tone(840, 520, 0.18, 'triangle', 0.09, 0.04);
+      }
+    }
+  }
+
+  public playSpell() {
+    const notes = [330, 440, 554.37, 659.25, 880];
+    notes.forEach((n, idx) => {
+      this.tone(n, n * 1.15, 0.25, 'sine', 0.08, idx * 0.045);
+    });
+  }
+
+  public playEnemyHit() {
+    this.tone(150, 55, 0.22, 'sawtooth', 0.11);
+    this.tone(110, 45, 0.25, 'square', 0.06, 0.02);
+  }
+
+  public playCoin() {
+    this.tone(987.77, 1318.51, 0.12, 'sine', 0.08);
+    this.tone(1318.51, 1567.98, 0.16, 'sine', 0.08, 0.07);
+  }
+
+  public playVictory() {
+    const melody = [523.25, 659.25, 783.99, 1046.5];
+    melody.forEach((freq, i) => {
+      this.tone(freq, freq, 0.28, 'triangle', 0.09, i * 0.1);
+    });
+  }
+
+  public playLevelUp() {
+    const melody = [440, 554.37, 659.25, 880, 1108.73];
+    melody.forEach((freq, i) => {
+      this.tone(freq, freq * 1.02, 0.34, 'sine', 0.09, i * 0.08);
+    });
+  }
+}
+
+export const soundEngine = new SoundEngine();
