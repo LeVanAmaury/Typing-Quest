@@ -1,28 +1,26 @@
 # Typing Quest 3D
 
-An **Action-RPG Roguelite typing game** with an interactive **3D Sanctuary (idle-lite campement)**, **Daily Run with global leaderboard**, **4 Roguelite biomes**, **3 animated 3D bosses** (including the original *Stone Golem*), **Daily & Story quests**, and a **Monkeytype-style Training mode**.
+An **Action-RPG Roguelite typing game** with an interactive **3D Sanctuary (idle-lite campement)**, **Infinite Endgame Spire**, **5 Mastery Tiers per Biome & Boss**, **Weekly World Boss**, **Daily Run with leaderboard**, **18 Story Quests across 3 Chapters**, **Forge Weapon Upgrades (+10)**, **Ascension (Prestige)**, **20 Relics**, **20 Achievements**, **Bestiary Codex**, and a **Monkeytype-style Training mode**.
 
 > The original Flask + SQLite prototype is preserved in [`legacy-flask/`](./legacy-flask).
 
 ## Stack
 
 - **Frontend / 3D**: React 19, TypeScript, Vite, Tailwind CSS v4, Three.js (`@react-three/fiber`, `@react-three/drei`)
-- **Backend / Auth / DB**: Supabase (Auth, Postgres with RLS, Daily Run leaderboards)
+- **Backend / Auth / DB**: Supabase (Auth, Postgres with RLS, Daily Run / Endless Spire / World Boss leaderboards)
 - **Hosting**: Vercel (zero-config SPA deployment + `vercel.json` rewrite)
 
 ## Features
 
-- **Interactive 3D Sanctuary**: Low-poly floating island with crackling campfire, your equipped 3D Hero, and 3 evolving buildings (*Forge*, *Rune Library*, *Arcane Tower*) that generate passive Gold & Ink Shards while you are away.
-- **3 Playable Classes**:
-  - **Berserker** — Burst damage & +25% XP (*Blood Fury* spell)
-  - **Guardian (Tank)** — Extra HP & shield regeneration (*Steel Aegis* spell)
-  - **Arcanist (Mage)** — Reduced biome Focus requirements & faster spell charge (*Time Warp* freezes enemy timers)
-- **Daily Run & Leaderboard**: Deterministic daily biome, waves, and modifiers shared by all players, streak counter, and live Supabase leaderboard.
-- **Roguelite Expeditions & 12 Relics**: 4 biomes (*Rune Forest*, *Punctuation Caverns*, *Volcano of Numbers*, *Code Sanctuary*). Pick 1 of 3 relics between each room to build your run.
-- **3D Boss Lair**: Fight the *Stone Golem*, *Number Lich Lord*, and *Obsidian Dragon*.
-- **Training Mode**: FR/EN Monkeytype-style flow across `simple`, `punctuation`, `numbers`, and `code` word pools with live WPM, accuracy, and progression chart.
-- **Hero Profile & 3D Cosmetics**: Allocate skill points (`Precision`, `Speed`, `Endurance`, `Focus`), unlock weapons, orbiting auras, sanctuary themes, and titles reflected live in 3D.
-- **Guest Mode + Cloud Sync**: Play immediately as a Guest (`localStorage`), or sign up with Supabase to sync progress across devices and rank on the leaderboard.
+- **Interactive 3D Sanctuary**: Floating island with campfire, your equipped 3D Hero, **World Boss Portal**, and 3 evolving buildings (*Forge*, *Rune Library*, *Arcane Tower* — up to Level 10) producing passive Gold & Ink Shards.
+- **Endless Spire (Tour Infinie)**: Climb Floor 1 → ∞ with scaling enemies, Boss floors every 5 floors, stackable Relics (`×2`, `×3`...), Campfire Rests (`+40% HP`), starting checkpoints every 5 floors, Tower Milestones (Floors 5–50), and Supabase leaderboard.
+- **6 Biomes × 5 Mastery Tiers**: *Rune Forest*, *Punctuation Caverns*, *Volcano of Numbers*, *Code Sanctuary*, *Glacial Abyss*, and *Citadel of Ancients* across *Normal → Veteran → Epic → Mythic → Legendary*.
+- **5 Animated 3D Bosses**: *Stone Golem*, *Number Lich Lord*, *Obsidian Dragon*, *Frost Archon*, and *Ink Titan* (also featured as the Weekly Community World Boss raid).
+- **18 Story Quests (3 Chapters)**: Multi-room boss gauntlets scaling from Level 1 to Level 20.
+- **RPG Gear, Forge (+10) & Ascension (Prestige)**: Weapons & Auras grant real combat stats (`+DMG`, `+Crit`, `+HP`, `+Shield`, `+XP`, `+Gold`). Reinforce weapons at the Forge up to `+10` and perform **Ascensions** for permanent stacking multipliers (`+20% DMG`, `+25% XP`, `+15% Gold` per star).
+- **20 Relics, 20 Achievements & Codex**: Full Bestiary kill tracker and Relic Codex.
+- **Training Mode**: FR/EN Monkeytype-style flow across `simple`, `punctuation`, `numbers`, `code`, `quotes`, and `long_words` in `30s`, `60s`, or `Zen (∞)`.
+- **Guest Mode + Cloud Sync**: Play instantly in `localStorage` or sign up with Supabase.
 
 ## Local Development
 

@@ -12,9 +12,12 @@ import {
   ACHIEVEMENTS,
   BUILDINGS,
   SHOP_ITEMS,
+  TOWER_MILESTONES,
+  getAscensionLevelRequirement,
   getBuildingUpgradeCost,
   getDailyQuests,
   getShopItem,
+  getWeaponUpgradeCost,
   getWeeklyWorldBoss,
   getXpForNextLevel,
 } from '../data/gameData';
@@ -24,6 +27,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   BiomeId,
   BuildingId,
+  EnemyId,
   GameMode,
   HeroClass,
   Lang,
@@ -75,6 +79,24 @@ function createDefaultProfile(
     last_camp_claim_at: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
     preferred_lang: 'fr',
     sound_enabled: true,
+    best_tower_floor: 0,
+    ascension_level: 0,
+    weapon_upgrade_level: 0,
+    mastery_map: {},
+    enemy_kills: {},
+  };
+}
+
+function normalizeProfile(p: Partial<Profile> & { id: string; username: string }): Profile {
+  const base = createDefaultProfile(p.id, p.username, p.hero_class ?? 'Berserker');
+  return {
+    ...base,
+    ...p,
+    best_tower_floor: p.best_tower_floor ?? 0,
+    ascension_level: p.ascension_level ?? 0,
+    weapon_upgrade_level: p.weapon_upgrade_level ?? 0,
+    mastery_map: p.mastery_map && typeof p.mastery_map === 'object' ? p.mastery_map : {},
+    enemy_kills: p.enemy_kills && typeof p.enemy_kills === 'object' ? p.enemy_kills : {},
   };
 }
 
@@ -117,6 +139,10 @@ interface CompleteRunPayload {
   questId?: string;
   bossId?: string;
   lootItemKey?: string | null;
+  masteryKey?: string;
+  masteryTier?: number;
+  highestFloor?: number;
+  kills?: Record<string, number>;
 }
 
 interface GameStoreValue {
@@ -128,6 +154,7 @@ interface GameStoreValue {
   progress: UserProgressRow[];
   runHistory: RunHistoryEntry[];
   dailyLeaderboard: RunHistoryEntry[];
+  endlessLeaderboard: RunHistoryEntry[];
   worldBossHits: WorldBossHit[];
   worldBossTotalDamage: number;
   myWorldBossDamage: number;
@@ -149,11 +176,15 @@ interface GameStoreValue {
   setHeroClass: (heroClass: HeroClass) => Promise<void>;
   claimCampResources: () => Promise<{ gold: number; ink: number }>;
   upgradeBuilding: (buildingId: BuildingId) => Promise<boolean>;
+  upgradeWeapon: () => Promise<boolean>;
+  performAscension: () => Promise<boolean>;
   buyOrEquipItem: (itemKey: string) => Promise<void>;
   recordRunResult: (payload: CompleteRunPayload) => Promise<RunSummary>;
   recordWorldBossHit: (damage: number, wpm: number) => Promise<void>;
   refreshWorldBoss: () => Promise<void>;
+  refreshEndlessLeaderboard: () => Promise<void>;
   claimWorldBossMilestone: (milestoneId: string) => Promise<boolean>;
+  claimTowerMilestone: (floor: number) => Promise<boolean>;
   claimAchievement: (achievementId: string) => Promise<boolean>;
   claimDailyQuest: (questId: string) => Promise<boolean>;
   refreshDailyLeaderboard: () => Promise<void>;
@@ -162,6 +193,9 @@ interface GameStoreValue {
   isDailyQuestClaimed: (questId: string) => boolean;
   isAchievementClaimed: (achievementId: string) => boolean;
   isMilestoneClaimed: (milestoneId: string) => boolean;
+  isTowerMilestoneClaimed: (floor: number) => boolean;
+  getMasteryCleared: (key: string) => number;
+  getEnemyKills: (enemyId: EnemyId) => number;
 }
 
 const GameStoreContext = createContext<GameStoreValue | null>(null);
@@ -170,7 +204,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [profile, setProfile] = useState<Profile>(() =>
-    readLocal<Profile>(GUEST_PROFILE_KEY, createDefaultProfile('guest', 'Aventurier', 'Berserker'))
+    normalizeProfile(
+      readLocal<Profile>(GUEST_PROFILE_KEY, createDefaultProfile('guest', 'Aventurier', 'Berserker'))
+    )
   );
   const [inventory, setInventory] = useState<string[]>(() => {
     const saved = readLocal<string[]>(GUEST_INVENTORY_KEY, FREE_ITEM_KEYS);
@@ -183,6 +219,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     readLocal<RunHistoryEntry[]>(GUEST_HISTORY_KEY, [])
   );
   const [dailyLeaderboard, setDailyLeaderboard] = useState<RunHistoryEntry[]>([]);
+  const [endlessLeaderboard, setEndlessLeaderboard] = useState<RunHistoryEntry[]>([]);
   const [worldBossHits, setWorldBossHits] = useState<WorldBossHit[]>(() =>
     readLocal<WorldBossHit[]>(GUEST_WB_HITS_KEY, []).filter(
       (h) => h.week_key === getCurrentWeekKey()
@@ -258,6 +295,26 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     setWorldBossHits(localHits);
   }, []);
 
+  const refreshEndlessLeaderboard = useCallback(async () => {
+    if (supabase) {
+      const { data } = await supabase
+        .from('run_history')
+        .select('*')
+        .eq('mode', 'endless')
+        .order('score', { ascending: false })
+        .limit(12);
+      if (data) {
+        setEndlessLeaderboard(data as RunHistoryEntry[]);
+        return;
+      }
+    }
+    const localEndless = readLocal<RunHistoryEntry[]>(GUEST_HISTORY_KEY, [])
+      .filter((r) => r.mode === 'endless')
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12);
+    setEndlessLeaderboard(localEndless);
+  }, []);
+
   const loadAuthenticatedUserData = useCallback(async (authUser: User) => {
     if (!supabase) return;
     const { data: existingProfile } = await supabase
@@ -268,7 +325,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
 
     let loadedProfile: Profile;
     if (existingProfile) {
-      loadedProfile = existingProfile as Profile;
+      loadedProfile = normalizeProfile(existingProfile as Profile);
     } else {
       const meta = (authUser.user_metadata ?? {}) as {
         username?: string;
@@ -368,6 +425,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         }
         await refreshDailyLeaderboard();
         await refreshWorldBoss();
+        await refreshEndlessLeaderboard();
 
         supabase.auth.onAuthStateChange(async (_event, nextSession) => {
           if (!active) return;
@@ -377,9 +435,11 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           } else {
             setUser(null);
             setProfile(
-              readLocal<Profile>(
-                GUEST_PROFILE_KEY,
-                createDefaultProfile('guest', 'Aventurier', 'Berserker')
+              normalizeProfile(
+                readLocal<Profile>(
+                  GUEST_PROFILE_KEY,
+                  createDefaultProfile('guest', 'Aventurier', 'Berserker')
+                )
               )
             );
             setInventory(
@@ -395,10 +455,12 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           }
           await refreshDailyLeaderboard();
           await refreshWorldBoss();
+          await refreshEndlessLeaderboard();
         });
       } else {
         await refreshDailyLeaderboard();
         await refreshWorldBoss();
+        await refreshEndlessLeaderboard();
       }
       if (active) setIsLoading(false);
     }
@@ -406,7 +468,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [loadAuthenticatedUserData, refreshDailyLeaderboard, refreshWorldBoss]);
+  }, [loadAuthenticatedUserData, refreshDailyLeaderboard, refreshEndlessLeaderboard, refreshWorldBoss]);
 
   const persistProfilePatch = useCallback(
     async (patch: Partial<Profile>) => {
@@ -593,6 +655,62 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     [profile, persistProfilePatch, showToast]
   );
 
+  const upgradeWeapon = useCallback(async () => {
+    const cur = profile.weapon_upgrade_level;
+    if (cur >= 10) return false;
+    const cost = getWeaponUpgradeCost(cur);
+    if (profile.gold < cost.gold || profile.ink_shards < cost.ink) {
+      soundEngine.playError();
+      showToast(
+        profile.preferred_lang === 'fr' ? 'Ressources insuffisantes !' : 'Not enough resources!'
+      );
+      return false;
+    }
+    soundEngine.playLevelUp();
+    await persistProfilePatch({
+      gold: profile.gold - cost.gold,
+      ink_shards: profile.ink_shards - cost.ink,
+      weapon_upgrade_level: cur + 1,
+    });
+    showToast(
+      profile.preferred_lang === 'fr'
+        ? `Arme forgée → +${cur + 1} ! (+6 DMG)`
+        : `Weapon forged → +${cur + 1}! (+6 DMG)`
+    );
+    return true;
+  }, [persistProfilePatch, profile, showToast]);
+
+  const performAscension = useCallback(async () => {
+    const reqLevel = getAscensionLevelRequirement(profile.ascension_level);
+    if (profile.level < reqLevel) {
+      soundEngine.playError();
+      showToast(
+        profile.preferred_lang === 'fr'
+          ? `Niveau ${reqLevel} requis pour l’Ascension.`
+          : `Level ${reqLevel} required to Ascend.`
+      );
+      return false;
+    }
+    const nextAsc = profile.ascension_level + 1;
+    soundEngine.playLevelUp();
+    await persistProfilePatch({
+      ascension_level: nextAsc,
+      level: 1,
+      xp: 0,
+      skill_points: 2 + nextAsc * 2,
+      stat_precision: 0,
+      stat_speed: 0,
+      stat_endurance: 0,
+      stat_focus: Math.min(4, nextAsc),
+    });
+    showToast(
+      profile.preferred_lang === 'fr'
+        ? `✨ Ascension ★${nextAsc} ! +${nextAsc * 20}% DMG & +${nextAsc * 25}% XP permanents !`
+        : `✨ Ascension ★${nextAsc}! +${nextAsc * 20}% DMG & +${nextAsc * 25}% XP permanent!`
+    );
+    return true;
+  }, [persistProfilePatch, profile, showToast]);
+
   const addInventoryItem = useCallback(
     async (itemKey: string) => {
       if (inventory.includes(itemKey)) return false;
@@ -698,10 +816,17 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       const today = getTodayDateKey();
       const yesterday = getYesterdayDateKey();
 
-      // Apply Library XP bonus
-      const xpBonusMult = 1 + (profile.camp_library_level - 1) * 0.08;
+      // Apply Library XP bonus + Aura XP/Gold bonus + Ascension bonuses
+      const auraDef = getShopItem(profile.equipped_aura);
+      const xpBonusMult =
+        (1 + (profile.camp_library_level - 1) * 0.08) *
+        (1 + (auraDef?.bonusXpMult ?? 0)) *
+        (1 + profile.ascension_level * 0.25);
+      const goldBonusMult =
+        (1 + (auraDef?.bonusGoldMult ?? 0)) * (1 + profile.ascension_level * 0.15);
+
       const finalXp = Math.round(payload.xpEarned * xpBonusMult);
-      const finalGold = payload.goldEarned;
+      const finalGold = Math.round(payload.goldEarned * goldBonusMult);
       const finalInk = payload.inkEarned;
 
       let nextXp = profile.xp + finalXp;
@@ -746,6 +871,28 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const nextMasteryMap = { ...profile.mastery_map };
+      let masteryCleared: number | undefined;
+      if (payload.victory && payload.masteryKey && payload.masteryTier) {
+        const prevBest = nextMasteryMap[payload.masteryKey] ?? 0;
+        if (payload.masteryTier > prevBest) {
+          nextMasteryMap[payload.masteryKey] = payload.masteryTier;
+          masteryCleared = payload.masteryTier;
+        }
+      }
+
+      const nextKills = { ...profile.enemy_kills };
+      if (payload.kills) {
+        for (const [eid, cnt] of Object.entries(payload.kills)) {
+          nextKills[eid] = (nextKills[eid] ?? 0) + cnt;
+        }
+      }
+
+      const nextBestTower =
+        payload.mode === 'endless' && payload.highestFloor
+          ? Math.max(profile.best_tower_floor, payload.highestFloor)
+          : profile.best_tower_floor;
+
       const patch: Partial<Profile> = {
         xp: nextXp,
         level: nextLevel,
@@ -756,6 +903,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         total_words_typed: profile.total_words_typed + payload.wordsTyped,
         streak_days: nextStreak,
         last_daily_date: nextLastDaily,
+        best_tower_floor: nextBestTower,
+        mastery_map: nextMasteryMap,
+        enemy_kills: nextKills,
       };
       await persistProfilePatch(patch);
 
@@ -811,6 +961,8 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
 
       if (payload.mode === 'daily') {
         await refreshDailyLeaderboard();
+      } else if (payload.mode === 'endless') {
+        await refreshEndlessLeaderboard();
       }
 
       if (leveledUp) {
@@ -835,6 +987,8 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         lootItemKey,
         biomeOrTarget: payload.biomeOrTarget,
         streakUpdated,
+        highestFloor: payload.highestFloor,
+        masteryCleared,
       };
     },
     [
@@ -847,6 +1001,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       persistProfilePatch,
       addProgress,
       refreshDailyLeaderboard,
+      refreshEndlessLeaderboard,
     ]
   );
 
@@ -889,6 +1044,24 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         (p) => p.progress_type === 'wb_milestone' && p.target_key === milestoneId
       ),
     [progress]
+  );
+
+  const isTowerMilestoneClaimed = useCallback(
+    (floor: number) =>
+      progress.some(
+        (p) => p.progress_type === 'achievement' && p.target_key === `tower_ms_${floor}`
+      ),
+    [progress]
+  );
+
+  const getMasteryCleared = useCallback(
+    (key: string) => profile.mastery_map[key] ?? 0,
+    [profile.mastery_map]
+  );
+
+  const getEnemyKills = useCallback(
+    (enemyId: EnemyId) => profile.enemy_kills[enemyId] ?? 0,
+    [profile.enemy_kills]
   );
 
   const worldBossTotalDamage = useMemo(
@@ -1007,6 +1180,43 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     [addProgress, isAchievementClaimed, persistProfilePatch, profile, showToast]
   );
 
+  const claimTowerMilestone = useCallback(
+    async (floor: number) => {
+      const ms = TOWER_MILESTONES.find((m) => m.floor === floor);
+      if (!ms || isTowerMilestoneClaimed(floor) || profile.best_tower_floor < floor) {
+        return false;
+      }
+      const today = getTodayDateKey();
+      let nextXp = profile.xp + ms.rewardXp;
+      let nextLevel = profile.level;
+      let nextPoints = profile.skill_points;
+      while (nextXp >= getXpForNextLevel(nextLevel)) {
+        nextXp -= getXpForNextLevel(nextLevel);
+        nextLevel += 1;
+        nextPoints += 1;
+      }
+      await addProgress('achievement', `tower_ms_${floor}`, profile.best_wpm, today);
+      if (ms.lootItemKey) {
+        await addInventoryItem(ms.lootItemKey);
+      }
+      await persistProfilePatch({
+        xp: nextXp,
+        level: nextLevel,
+        skill_points: nextPoints,
+        gold: profile.gold + ms.rewardGold,
+        ink_shards: profile.ink_shards + ms.rewardInk,
+      });
+      soundEngine.playLevelUp();
+      showToast(
+        profile.preferred_lang === 'fr'
+          ? `Palier Étage ${floor} : +${ms.rewardGold} Or • +${ms.rewardInk} Encre !`
+          : `Floor ${floor} Milestone: +${ms.rewardGold} Gold • +${ms.rewardInk} Ink!`
+      );
+      return true;
+    },
+    [addInventoryItem, addProgress, isTowerMilestoneClaimed, persistProfilePatch, profile, showToast]
+  );
+
   const claimDailyQuest = useCallback(
     async (questId: string) => {
       const today = getTodayDateKey();
@@ -1046,6 +1256,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     progress,
     runHistory,
     dailyLeaderboard,
+    endlessLeaderboard,
     worldBossHits,
     worldBossTotalDamage,
     myWorldBossDamage,
@@ -1062,11 +1273,15 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     setHeroClass,
     claimCampResources,
     upgradeBuilding,
+    upgradeWeapon,
+    performAscension,
     buyOrEquipItem,
     recordRunResult,
     recordWorldBossHit,
     refreshWorldBoss,
+    refreshEndlessLeaderboard,
     claimWorldBossMilestone,
+    claimTowerMilestone,
     claimAchievement,
     claimDailyQuest,
     refreshDailyLeaderboard,
@@ -1075,6 +1290,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     isDailyQuestClaimed,
     isAchievementClaimed,
     isMilestoneClaimed,
+    isTowerMilestoneClaimed,
+    getMasteryCleared,
+    getEnemyKills,
   };
 
   return <GameStoreContext.Provider value={value}>{children}</GameStoreContext.Provider>;

@@ -1,5 +1,11 @@
 export type HeroClass = 'Berserker' | 'Tank' | 'Mage';
-export type BiomeId = 'forest' | 'cavern' | 'volcano' | 'code_sanctuary';
+export type BiomeId =
+  | 'forest'
+  | 'cavern'
+  | 'volcano'
+  | 'code_sanctuary'
+  | 'glacier'
+  | 'citadel';
 export type EnemyId =
   | 'goblin'
   | 'skeleton'
@@ -8,13 +14,22 @@ export type EnemyId =
   | 'stone_golem'
   | 'number_lich'
   | 'obsidian_dragon'
+  | 'frost_archon'
   | 'ink_titan';
 export type Lang = 'fr' | 'en';
-export type GameMode = 'daily' | 'dungeon' | 'boss' | 'quest' | 'training' | 'world_boss';
-export type WordPool = 'simple' | 'punctuation' | 'numbers' | 'code' | 'quotes';
+export type GameMode =
+  | 'daily'
+  | 'dungeon'
+  | 'boss'
+  | 'quest'
+  | 'training'
+  | 'world_boss'
+  | 'endless';
+export type WordPool = 'simple' | 'punctuation' | 'numbers' | 'code' | 'quotes' | 'long_words';
 export type ViewId =
   | 'sanctuary'
   | 'daily'
+  | 'tower'
   | 'world_boss'
   | 'expeditions'
   | 'bosses'
@@ -50,6 +65,11 @@ export interface Profile {
   last_camp_claim_at: string;
   preferred_lang: Lang;
   sound_enabled: boolean;
+  best_tower_floor: number;
+  ascension_level: number;
+  weapon_upgrade_level: number;
+  mastery_map: Record<string, number>;
+  enemy_kills: Record<string, number>;
   created_at?: string;
   updated_at?: string;
 }
@@ -123,7 +143,15 @@ export type RelicEffectKey =
   | 'spell_charge'
   | 'speed_damage'
   | 'first_strike'
-  | 'arcane_echo';
+  | 'arcane_echo'
+  | 'chain_lightning'
+  | 'ink_vampire'
+  | 'phoenix_heart'
+  | 'chronos_grace'
+  | 'double_spell'
+  | 'frost_armor'
+  | 'treasure_hunter'
+  | 'blood_frenzy';
 
 export interface RelicDef {
   id: RelicEffectKey;
@@ -136,11 +164,13 @@ export interface RelicDef {
 
 export interface QuestDef {
   id: string;
+  chapter: 1 | 2 | 3;
   name: Record<Lang, string>;
   desc: Record<Lang, string>;
   minLevel: number;
   biome: BiomeId;
   enemyId: EnemyId;
+  rooms?: EnemyId[];
   words: Record<Lang, string[]>;
   rewardXp: number;
   rewardGold: number;
@@ -174,6 +204,13 @@ export interface ShopItemDef {
   color: string;
   value: string;
   free?: boolean;
+  bonusDamage?: number;
+  bonusCrit?: number;
+  bonusHp?: number;
+  bonusShield?: number;
+  bonusSpellCharge?: number;
+  bonusXpMult?: number;
+  bonusGoldMult?: number;
 }
 
 export type BuildingId = 'forge' | 'library' | 'tower';
@@ -214,7 +251,7 @@ export interface DailyRunConfig {
 }
 
 export interface ActiveCombatConfig {
-  mode: 'daily' | 'dungeon' | 'boss' | 'quest' | 'world_boss';
+  mode: 'daily' | 'dungeon' | 'boss' | 'quest' | 'world_boss' | 'endless';
   biome: BiomeId;
   title: string;
   subtitle?: string;
@@ -223,10 +260,14 @@ export interface ActiveCombatConfig {
   customWords?: string[];
   questId?: string;
   bossId?: EnemyId;
+  masteryTier?: number;
+  masteryKey?: string;
   modifiers?: DailyModifier[];
   dateKey?: string;
   isWorldBoss?: boolean;
   weekKey?: string;
+  isEndless?: boolean;
+  startFloor?: number;
 }
 
 export interface RunSummary {
@@ -246,6 +287,8 @@ export interface RunSummary {
   biomeOrTarget: string;
   streakUpdated?: number;
   totalDamageDealt?: number;
+  highestFloor?: number;
+  masteryCleared?: number;
 }
 
 export interface RunHistoryEntry {
@@ -312,4 +355,22 @@ export interface AchievementDef {
   target: number;
   color: string;
   category: 'combat' | 'speed' | 'progression';
+}
+
+export interface MasteryTierDef {
+  tier: number;
+  name: Record<Lang, string>;
+  color: string;
+  hpMult: number;
+  dmgMult: number;
+  timerMult: number;
+  rewardMult: number;
+}
+
+export interface TowerMilestoneDef {
+  floor: number;
+  rewardGold: number;
+  rewardInk: number;
+  rewardXp: number;
+  lootItemKey?: string;
 }

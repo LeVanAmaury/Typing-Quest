@@ -34,6 +34,8 @@ export function MonsterModel({
   const scaleBase =
     enemyId === 'ink_titan'
       ? 1.5
+      : enemyId === 'frost_archon'
+      ? 1.38
       : enemyId === 'obsidian_dragon'
       ? 1.28
       : isBoss
@@ -56,6 +58,7 @@ export function MonsterModel({
         enemyId === 'number_lich' ||
         enemyId === 'ember_elemental' ||
         enemyId === 'obsidian_dragon' ||
+        enemyId === 'frost_archon' ||
         enemyId === 'ink_titan';
       const bobSpeed = enraged ? 4.2 : 2.5;
       let y = hover ? 0.38 + Math.sin(t * bobSpeed) * 0.16 : Math.abs(Math.sin(t * (enraged ? 3.4 : 2.2))) * 0.06;
@@ -432,6 +435,71 @@ export function MonsterModel({
                   <mesh key={i} position={[Math.cos(a) * 1.45, Math.sin(i * 1.5) * 0.35, Math.sin(a) * 1.45]}>
                     <boxGeometry args={[0.2, 0.72, 0.2]} />
                     <meshStandardMaterial color="#0f172a" emissive={glowCol} emissiveIntensity={0.8} />
+                  </mesh>
+                );
+              })}
+            </group>
+          </group>
+        )}
+
+        {enemyId === 'frost_archon' && (
+          <group>
+            {/* Glacial Crystalline Body */}
+            <mesh position={[0, 1.2, 0]} castShadow>
+              <octahedronGeometry args={[0.78, 0]} />
+              <meshStandardMaterial
+                color={mainCol}
+                emissive={glowCol}
+                emissiveIntensity={0.28}
+                metalness={0.55}
+                roughness={0.18}
+              />
+            </mesh>
+            {/* Lower Ice Skirt */}
+            <mesh position={[0, 0.45, 0]} castShadow>
+              <coneGeometry args={[0.68, 1.0, 6]} />
+              <meshStandardMaterial color={def.secondaryColor} roughness={0.25} metalness={0.5} />
+            </mesh>
+            {/* Head & Ice Crown */}
+            <mesh position={[0, 2.08, 0.06]} castShadow>
+              <dodecahedronGeometry args={[0.42, 0]} />
+              <meshStandardMaterial color="#e0f2fe" roughness={0.2} metalness={0.3} />
+            </mesh>
+            {[-0.32, 0, 0.32].map((x, idx) => (
+              <mesh key={idx} position={[x, 2.55 + (idx === 1 ? 0.14 : 0), 0.05]}>
+                <coneGeometry args={[0.09, idx === 1 ? 0.56 : 0.4, 4]} />
+                <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={2.2} />
+              </mesh>
+            ))}
+            {/* Glowing Eyes */}
+            <mesh position={[-0.13, 2.1, 0.42]}>
+              <boxGeometry args={[0.12, 0.08, 0.05]} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3.4} />
+            </mesh>
+            <mesh position={[0.13, 2.1, 0.42]}>
+              <boxGeometry args={[0.12, 0.08, 0.05]} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3.4} />
+            </mesh>
+            {/* Frost Wing Spires */}
+            {[-0.95, 0.95].map((x, idx) => (
+              <mesh
+                key={idx}
+                position={[x, 1.38, -0.1]}
+                rotation={[0, 0, idx === 0 ? 0.55 : -0.55]}
+                castShadow
+              >
+                <coneGeometry args={[0.24, 1.4, 5]} />
+                <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={0.9} transparent opacity={0.92} />
+              </mesh>
+            ))}
+            {/* Orbiting Ice Shards */}
+            <group ref={obelisksRef} position={[0, 1.25, 0]}>
+              {[0, 1, 2, 3, 4].map((i) => {
+                const a = (i / 5) * Math.PI * 2;
+                return (
+                  <mesh key={i} position={[Math.cos(a) * 1.28, Math.sin(i * 2) * 0.25, Math.sin(a) * 1.28]}>
+                    <octahedronGeometry args={[0.16, 0]} />
+                    <meshStandardMaterial color="#e0f2fe" emissive={glowCol} emissiveIntensity={1.8} />
                   </mesh>
                 );
               })}

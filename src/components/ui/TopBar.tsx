@@ -6,6 +6,7 @@ import {
   Flame,
   Home,
   Keyboard,
+  Layers,
   ScrollText,
   Skull,
   Sparkles,
@@ -33,6 +34,7 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
   const navItems: { id: ViewId; label: string; icon: typeof Home; badge?: boolean }[] = [
     { id: 'sanctuary', label: t.navSanctuary, icon: Home, badge: campPending.gold >= 15 },
     { id: 'daily', label: t.navDaily, icon: Calendar },
+    { id: 'tower', label: t.navTower, icon: Layers },
     { id: 'world_boss', label: t.navWorldBoss, icon: Crown },
     { id: 'expeditions', label: t.navExpeditions, icon: Compass },
     { id: 'bosses', label: t.navBosses, icon: Skull },
@@ -93,6 +95,9 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-amber-300">
                 {t.level} {profile.level}
+                {profile.ascension_level > 0 && (
+                  <span className="ml-1 text-yellow-300">★{profile.ascension_level}</span>
+                )}
               </span>
               <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-700">
                 <div

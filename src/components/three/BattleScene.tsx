@@ -223,6 +223,36 @@ function BiomeProps({ biomeId }: { biomeId: BiomeId }) {
       </group>
     );
   }
+  if (biomeId === 'glacier') {
+    return (
+      <group>
+        {[-5.4, -3.4, -1.5, 1.8, 3.6, 5.4].map((x, i) => (
+          <mesh key={i} position={[x, 1.45, -3.9 - (i % 2) * 0.9]} rotation={[0.1, i * 0.5, (i % 2 ? -1 : 1) * 0.14]}>
+            <coneGeometry args={[0.62, 3.2 + (i % 3) * 0.85, 5]} />
+            <meshStandardMaterial color="#bae6fd" emissive="#38bdf8" emissiveIntensity={0.35} roughness={0.18} metalness={0.35} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  if (biomeId === 'citadel') {
+    return (
+      <group>
+        {[-5.0, -2.5, 2.5, 5.0].map((x, i) => (
+          <group key={i} position={[x, 0, -4.4]}>
+            <mesh position={[0, 2.6, 0]}>
+              <cylinderGeometry args={[0.42, 0.55, 5.2, 6]} />
+              <meshStandardMaterial color="#2e1065" metalness={0.65} roughness={0.28} />
+            </mesh>
+            <mesh position={[0, 5.3, 0]}>
+              <octahedronGeometry args={[0.38, 0]} />
+              <meshStandardMaterial color="#fbbf24" emissive="#fbbf24" emissiveIntensity={2.1} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
   // Forest
   return (
     <group>

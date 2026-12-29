@@ -15,9 +15,11 @@ import {
   BIOMES,
   CLASSES,
   ENEMIES,
+  MASTERY_TIERS,
   RELIC_KEYS,
   RELICS,
   STORY_QUESTS,
+  getEndlessFloorEnemy,
   getShopItem,
 } from '../../data/gameData';
 import { SPELL_WORDS, WORDLISTS } from '../../data/wordlists';
@@ -67,38 +69,83 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const { profile, recordRunResult, recordWorldBossHit } = useGameStore();
   const lang = profile.preferred_lang;
   const heroClassDef = CLASSES[profile.hero_class];
-  const biome = BIOMES[config.biome];
   const isWorldBoss = Boolean(config.isWorldBoss);
+  const isEndless = Boolean(config.isEndless);
 
-  const maxHp = heroClassDef.baseHp + profile.stat_endurance * 18;
-  const baseDamage =
-    heroClassDef.baseDamage +
-    profile.stat_speed * 3 +
-    (profile.camp_forge_level - 1) * 4;
-  const timerBonusSec = (profile.camp_tower_level - 1) * 0.25;
+  // Equipped RPG Gear & Ascension bonuses
+  const weaponDef = getShopItem(profile.equipped_weapon);
+  const auraDef = getShopItem(profile.equipped_aura);
+  const ascensionDmgMult = 1 + profile.ascension_level * 0.2;
 
-  const hpMult = (config.modifiers ?? []).reduce((m, mod) => m * (mod.enemyHpMult ?? 1), 1);
-  const timerMult = (config.modifiers ?? []).reduce((m, mod) => m * (mod.timerMult ?? 1), 1);
-  const rewardMult = (config.modifiers ?? []).reduce((m, mod) => m * (mod.rewardMult ?? 1), 1);
+  const maxHp = heroClassDef.baseHp + profile.stat_endurance * 18 + (auraDef?.bonusHp ?? 0);
+  const startingShield = (profile.hero_class === 'Tank' ? 20 : 0) + (auraDef?.bonusShield ?? 0);
+  const baseDamage = Math.round(
+    (heroClassDef.baseDamage +
+      profile.stat_speed * 3 +
+      (profile.camp_forge_level - 1) * 5 +
+      (weaponDef?.bonusDamage ?? 0) +
+      profile.weapon_upgrade_level * 6 +
+      (auraDef?.bonusDamage ?? 0)) *
+      ascensionDmgMult
+  );
+  const critMult = heroClassDef.critMultiplier + (weaponDef?.bonusCrit ?? 0);
+  const spellChargeBase = heroClassDef.spellChargePerWord + (auraDef?.bonusSpellCharge ?? 0);
+  const timerBonusSec = (profile.camp_tower_level - 1) * 0.22;
+
+  // Mastery tier & modifiers
+  const tierDef = MASTERY_TIERS[(config.masteryTier ?? 1) - 1] ?? MASTERY_TIERS[0];
+  const modHpMult = (config.modifiers ?? []).reduce((m, mod) => m * (mod.enemyHpMult ?? 1), 1);
+  const modTimerMult = (config.modifiers ?? []).reduce((m, mod) => m * (mod.timerMult ?? 1), 1);
+  const modRewardMult = (config.modifiers ?? []).reduce((m, mod) => m * (mod.rewardMult ?? 1), 1);
   const scoreMult = (config.modifiers ?? []).reduce((m, mod) => m * (mod.extraScoreMult ?? 1), 1);
   const doubleSpellWords = (config.modifiers ?? []).some((m) => m.doubleSpellWords);
 
+  // Room / Endless floor state
   const [roomIndex, setRoomIndex] = useState(0);
-  const enemyId = config.rooms[roomIndex] ?? config.rooms[0];
+  const [currentFloor, setCurrentFloor] = useState(config.startFloor ?? 1);
+  const highestFloorClearedRef = useRef((config.startFloor ?? 1) - 1);
+
+  const endlessInfo = useMemo(
+    () => (isEndless ? getEndlessFloorEnemy(currentFloor) : null),
+    [isEndless, currentFloor]
+  );
+
+  const activeBiomeId = endlessInfo ? endlessInfo.biomeId : config.biome;
+  const biome = BIOMES[activeBiomeId];
+  const enemyId = endlessInfo ? endlessInfo.enemyId : (config.rooms[roomIndex] ?? config.rooms[0]);
   const enemyDef = ENEMIES[enemyId];
+  const activeWordPool = endlessInfo ? biome.wordPool : config.wordPool;
+
+  const hpMult = isEndless
+    ? 1 + (currentFloor - 1) * 0.24
+    : tierDef.hpMult * modHpMult;
+  const enemyDmgMult = isEndless
+    ? 1 + (currentFloor - 1) * 0.08
+    : tierDef.dmgMult;
+  const timerMult = isEndless
+    ? Math.max(0.62, 1 - (currentFloor - 1) * 0.014)
+    : tierDef.timerMult * modTimerMult;
+  const effectiveEnemyDamage = Math.round(enemyDef.attackDamage * enemyDmgMult);
   const enemyMaxHp = Math.round(enemyDef.baseHp * hpMult);
 
+  // Refs for zero-stale, zero-side-effect state transitions
   const heroHpRef = useRef(maxHp);
-  const heroShieldRef = useRef(profile.hero_class === 'Tank' ? 20 : 0);
+  const heroShieldRef = useRef(startingShield);
   const enemyHpRef = useRef(enemyMaxHp);
   const totalDamageRef = useRef(0);
   const bossEnragedRef = useRef(false);
   const pausedRef = useRef(false);
   const overdriveRef = useRef(false);
   const wordsRef = useRef<WordChip[]>([]);
+  const relicCountsRef = useRef<Record<string, number>>({});
+  const killsRef = useRef<Record<string, number>>({});
+  const phoenixUsedRef = useRef(false);
+  const endlessFloorRewardsRef = useRef({ xp: 0, gold: 0, ink: 0 });
+  const enemyIdRef = useRef(enemyId);
+  enemyIdRef.current = enemyId;
 
   const [heroHp, setHeroHp] = useState(maxHp);
-  const [heroShield, setHeroShield] = useState(profile.hero_class === 'Tank' ? 20 : 0);
+  const [heroShield, setHeroShield] = useState(startingShield);
   const [enemyHp, setEnemyHp] = useState(enemyMaxHp);
   const [totalDamageDealt, setTotalDamageDealt] = useState(0);
   const [raidTimeLeft, setRaidTimeLeft] = useState(60);
@@ -107,8 +154,13 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const [paused, setPaused] = useState(false);
 
   const [spellCharge, setSpellCharge] = useState(0);
-  const [activeRelics, setActiveRelics] = useState<RelicEffectKey[]>([]);
+  const [relicCounts, setRelicCounts] = useState<Record<string, number>>({});
   const [relicDraft, setRelicDraft] = useState<RelicEffectKey[] | null>(null);
+
+  const getRelicStacks = useCallback(
+    (key: RelicEffectKey) => relicCountsRef.current[key] ?? 0,
+    []
+  );
 
   const [wordsOnScreen, setWordsOnScreen] = useState<WordChip[]>([]);
   const setWordsSync = useCallback((updater: (prev: WordChip[]) => WordChip[]) => {
@@ -151,12 +203,12 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
   const wordPoolList = useMemo(() => {
     if (config.customWords && config.customWords.length > 0) return config.customWords;
-    return WORDLISTS[lang][config.wordPool] ?? WORDLISTS.fr.simple;
-  }, [config.customWords, config.wordPool, lang]);
+    return WORDLISTS[lang][activeWordPool] ?? WORDLISTS.fr.simple;
+  }, [config.customWords, activeWordPool, lang]);
 
   const spawnFloater = useCallback((text: string, color: string, side: 'hero' | 'enemy') => {
     const id = Date.now() + Math.random();
-    setFloaters((prev) => [...prev.slice(-5), { id, text, color, side }]);
+    setFloaters((prev) => [...prev.slice(-6), { id, text, color, side }]);
     window.setTimeout(() => {
       setFloaters((prev) => prev.filter((f) => f.id !== id));
     }, 850);
@@ -203,10 +255,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         text = wordPoolList[Math.floor(Math.random() * wordPoolList.length)];
       }
 
-      const extraTime = (activeRelics.includes('extra_time') ? 1.8 : 0) + timerBonusSec;
+      const extraTime = getRelicStacks('extra_time') * 1.6 + timerBonusSec;
       const enrageMult = bossEnragedRef.current ? 0.88 : 1;
       const durationMs = Math.max(
-        3000,
+        2800,
         (enemyDef.timerSeconds + extraTime) * 1000 * timerMult * enrageMult
       );
 
@@ -224,11 +276,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       ];
     });
   }, [
-    activeRelics,
     config.customWords,
     doubleSpellWords,
     enemyDef.isBoss,
     enemyDef.timerSeconds,
+    getRelicStacks,
     lang,
     maxHp,
     relicDraft,
@@ -242,16 +294,22 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     async (victory: boolean) => {
       if (endedRef.current) return;
       endedRef.current = true;
+      setRelicDraft(null);
       setWordsSync(() => []);
       if (victory) setHeroAnim('victory');
 
       const mins = Math.max(0.08, (Date.now() - startedAt) / 60000);
       const wpm = Math.round(correctKeys / 5 / mins);
       const acc = totalKeys > 0 ? Math.min(100, (correctKeys / totalKeys) * 100) : 100;
+      const highestFloor = isEndless ? Math.max(0, highestFloorClearedRef.current) : undefined;
       const score = isWorldBoss
         ? totalDamageRef.current
+        : isEndless
+        ? Math.round((highestFloor ?? 0) * 420 + wpm * 14 * (acc / 100) + maxCombo * 30)
         : Math.round(
-            (victory ? 500 : 120) + wpm * 12 * (acc / 100) * scoreMult + maxCombo * 25
+            (victory ? 500 : 120) +
+              wpm * 12 * (acc / 100) * scoreMult * tierDef.rewardMult +
+              maxCombo * 25
           );
 
       let xpBase = victory ? biome.rewardXp : Math.round(biome.rewardXp * 0.35);
@@ -259,13 +317,22 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       let inkBase = victory ? biome.rewardInk : Math.round(biome.rewardInk * 0.3);
       let lootItemKey: string | null = null;
 
-      if (config.mode === 'boss') {
-        xpBase = victory ? enemyDef.rewardXp : 55;
-        goldBase = victory ? enemyDef.rewardGold : 35;
-        inkBase = victory ? enemyDef.rewardInk : 8;
+      if (isEndless) {
+        const accRew = endlessFloorRewardsRef.current;
+        xpBase = Math.max(25, accRew.xp);
+        goldBase = Math.max(15, accRew.gold);
+        inkBase = Math.max(4, accRew.ink);
+      } else if (config.mode === 'boss') {
+        xpBase = victory ? Math.round(enemyDef.rewardXp * tierDef.rewardMult) : 55;
+        goldBase = victory ? Math.round(enemyDef.rewardGold * tierDef.rewardMult) : 35;
+        inkBase = victory ? Math.round(enemyDef.rewardInk * tierDef.rewardMult) : 8;
         if (victory && config.bossId === 'stone_golem') {
           lootItemKey = 'title_golem_slayer';
         }
+      } else if (config.mode === 'dungeon') {
+        xpBase = Math.round(xpBase * tierDef.rewardMult);
+        goldBase = Math.round(goldBase * tierDef.rewardMult);
+        inkBase = Math.round(inkBase * tierDef.rewardMult);
       } else if (config.mode === 'quest' && config.questId) {
         const q = STORY_QUESTS.find((item) => item.id === config.questId);
         if (q) {
@@ -275,9 +342,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           if (victory) lootItemKey = q.lootItemKey ?? null;
         }
       } else if (config.mode === 'daily') {
-        xpBase = Math.round(xpBase * 1.35 * rewardMult);
-        goldBase = Math.round(goldBase * 1.35 * rewardMult);
-        inkBase = Math.round(inkBase * 1.35 * rewardMult);
+        xpBase = Math.round(xpBase * 1.35 * modRewardMult);
+        goldBase = Math.round(goldBase * 1.35 * modRewardMult);
+        inkBase = Math.round(inkBase * 1.35 * modRewardMult);
       } else if (config.mode === 'world_boss') {
         const dmg = totalDamageRef.current;
         xpBase = Math.max(60, Math.round(dmg * 0.25));
@@ -288,14 +355,21 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         }
       }
 
-      if (activeRelics.includes('gold_boost')) {
-        goldBase = Math.round(goldBase * 1.35);
+      const goldBoostStacks = getRelicStacks('gold_boost');
+      if (goldBoostStacks > 0) {
+        goldBase = Math.round(goldBase * (1 + 0.35 * goldBoostStacks));
+      }
+      const inkBoostStacks = getRelicStacks('treasure_hunter');
+      if (inkBoostStacks > 0) {
+        inkBase = Math.round(inkBase * (1 + 0.4 * inkBoostStacks));
       }
       xpBase = Math.round(xpBase * heroClassDef.xpMultiplier);
 
       const res = await recordRunResult({
         mode: config.mode,
-        biomeOrTarget: config.questId ?? config.bossId ?? config.biome,
+        biomeOrTarget: isEndless
+          ? `floor_${highestFloor ?? 0}`
+          : (config.questId ?? config.bossId ?? config.biome),
         wpm,
         accuracy: acc,
         score,
@@ -308,6 +382,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         questId: config.questId,
         bossId: config.bossId,
         lootItemKey,
+        masteryKey: config.masteryKey,
+        masteryTier: config.masteryTier,
+        highestFloor,
+        kills: { ...killsRef.current },
       });
       setSummary({
         ...res,
@@ -315,27 +393,31 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       });
     },
     [
-      activeRelics,
       biome.rewardGold,
       biome.rewardInk,
       biome.rewardXp,
       config.biome,
       config.bossId,
+      config.masteryKey,
+      config.masteryTier,
       config.mode,
       config.questId,
       correctKeys,
       enemyDef.rewardGold,
       enemyDef.rewardInk,
       enemyDef.rewardXp,
+      getRelicStacks,
       heroClassDef.xpMultiplier,
+      isEndless,
       isWorldBoss,
       maxCombo,
+      modRewardMult,
       recordRunResult,
       recordWorldBossHit,
-      rewardMult,
       scoreMult,
       setWordsSync,
       startedAt,
+      tierDef.rewardMult,
       totalKeys,
       wordsTyped,
     ]
@@ -367,21 +449,38 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       } else {
         soundEngine.playEnemyHit();
       }
-      spawnFloater(leftover > 0 ? `-${leftover}` : 'BLOQUÉ', leftover > 0 ? '#f87171' : '#38bdf8', 'hero');
+      spawnFloater(
+        leftover > 0 ? `-${leftover}` : lang === 'fr' ? 'BLOQUÉ' : 'BLOCKED',
+        leftover > 0 ? '#f87171' : '#38bdf8',
+        'hero'
+      );
 
       if (leftover > 0) {
         const nextHp = Math.max(0, heroHpRef.current - leftover);
+        if (nextHp <= 0 && getRelicStacks('phoenix_heart') > 0 && !phoenixUsedRef.current) {
+          phoenixUsedRef.current = true;
+          const reviveHp = Math.round(maxHp * 0.5);
+          heroHpRef.current = reviveHp;
+          setHeroHp(reviveHp);
+          soundEngine.playLevelUp();
+          spawnFloater(lang === 'fr' ? 'PHÉNIX !' : 'PHOENIX!', '#fb923c', 'hero');
+          return;
+        }
         heroHpRef.current = nextHp;
         setHeroHp(nextHp);
         if (nextHp <= 0) {
-          void finishRun(isWorldBoss);
+          void finishRun(isWorldBoss || (isEndless && highestFloorClearedRef.current > 0));
         }
       }
     },
     [
       enemyDef.glowColor,
       finishRun,
+      getRelicStacks,
+      isEndless,
       isWorldBoss,
+      lang,
+      maxHp,
       profile.stat_precision,
       spawnFloater,
       triggerHeroAnim,
@@ -393,14 +492,42 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     setWordsSync(() => []);
     setTyped('');
     setLockedWordId(null);
+
+    // Record bestiary kill
+    const killedId = enemyIdRef.current;
+    killsRef.current[killedId] = (killsRef.current[killedId] ?? 0) + 1;
+
+    // Ink Vampire heal on enemy kill
+    const vampStacks = getRelicStacks('ink_vampire');
+    if (vampStacks > 0) {
+      const heal = 20 * vampStacks;
+      heroHpRef.current = Math.min(maxHp, heroHpRef.current + heal);
+      setHeroHp(heroHpRef.current);
+      spawnFloater(`+${heal} HP`, '#f472b6', 'hero');
+    }
+
+    if (isEndless) {
+      highestFloorClearedRef.current = currentFloor;
+      const isBossFloor = currentFloor % 5 === 0;
+      const scale = 1 + (currentFloor - 1) * 0.16;
+      endlessFloorRewardsRef.current.xp += Math.round((isBossFloor ? 140 : 48) * scale);
+      endlessFloorRewardsRef.current.gold += Math.round((isBossFloor ? 95 : 32) * scale);
+      endlessFloorRewardsRef.current.ink += Math.round((isBossFloor ? 26 : 8) * scale);
+
+      const shuffled = [...RELIC_KEYS].sort(() => Math.random() - 0.5).slice(0, 3);
+      setRelicDraft(shuffled);
+      return;
+    }
+
     if (roomIndex + 1 >= config.rooms.length) {
       transitioningRef.current = false;
       void finishRun(true);
       return;
     }
     if (config.mode === 'daily' || config.mode === 'dungeon') {
-      const available = RELIC_KEYS.filter((k) => !activeRelics.includes(k));
-      const shuffled = [...available].sort(() => Math.random() - 0.5).slice(0, 3);
+      const available = RELIC_KEYS.filter((k) => getRelicStacks(k) === 0);
+      const pool = available.length >= 3 ? available : RELIC_KEYS;
+      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
       setRelicDraft(shuffled);
     } else {
       setRoomIndex((r) => r + 1);
@@ -408,7 +535,18 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setMistakeUsedInRoom(false);
       transitioningRef.current = false;
     }
-  }, [activeRelics, config.mode, config.rooms.length, finishRun, roomIndex, setWordsSync]);
+  }, [
+    config.mode,
+    config.rooms.length,
+    currentFloor,
+    finishRun,
+    getRelicStacks,
+    isEndless,
+    maxHp,
+    roomIndex,
+    setWordsSync,
+    spawnFloater,
+  ]);
 
   const applyEnemyDamage = useCallback(
     (dmg: number) => {
@@ -453,9 +591,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     triggerHeroAnim('spell', 600);
     triggerMonsterAnim('hit', 450);
 
-    let spellDmg = Math.round(baseDamage * 3.1);
+    const spellMult = 1 + getRelicStacks('double_spell') * 0.55;
+    let spellDmg = Math.round(baseDamage * 3.1 * spellMult);
     if (profile.hero_class === 'Berserker') {
-      spellDmg = Math.round(baseDamage * 4.4);
+      spellDmg = Math.round(baseDamage * 4.4 * spellMult);
     } else if (profile.hero_class === 'Tank') {
       heroShieldRef.current += 35;
       setHeroShield(heroShieldRef.current);
@@ -467,8 +606,13 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       spawnFloater(lang === 'fr' ? 'TEMPS FIGÉ !' : 'TIME WARP!', '#22d3ee', 'enemy');
     }
 
-    if (activeRelics.includes('arcane_echo')) {
-      heroHpRef.current = Math.min(maxHp, heroHpRef.current + 15);
+    if (getRelicStacks('chronos_grace') > 0 && profile.hero_class !== 'Mage') {
+      setTimeFrozenUntil(Date.now() + 2500);
+    }
+
+    const echoStacks = getRelicStacks('arcane_echo');
+    if (echoStacks > 0) {
+      heroHpRef.current = Math.min(maxHp, heroHpRef.current + 15 * echoStacks);
       setHeroHp(heroHpRef.current);
     }
 
@@ -482,9 +626,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     spawnFloater(`-${spellDmg}!`, heroClassDef.accent, 'enemy');
     applyEnemyDamage(spellDmg);
   }, [
-    activeRelics,
     applyEnemyDamage,
     baseDamage,
+    getRelicStacks,
     heroClassDef.accent,
     lang,
     maxHp,
@@ -495,27 +639,54 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     triggerMonsterAnim,
   ]);
 
-  const pickRelic = (relicId: RelicEffectKey) => {
-    soundEngine.playLevelUp();
-    const nextRelics = [...activeRelics, relicId];
-    setActiveRelics(nextRelics);
+  const advanceToNextEncounter = (shieldBonusStacks: number) => {
     setRelicDraft(null);
-    const nextRoomIdx = roomIndex + 1;
-    setRoomIndex(nextRoomIdx);
     setRoomWordsCleared(0);
     setMistakeUsedInRoom(false);
     setMonsterAnim('idle');
     bossEnragedRef.current = false;
     setBossEnraged(false);
-    if (relicId === 'room_shield' || nextRelics.includes('room_shield')) {
-      heroShieldRef.current += 25;
+    if (shieldBonusStacks > 0) {
+      heroShieldRef.current += 25 * shieldBonusStacks;
       setHeroShield(heroShieldRef.current);
     }
-    const nextEnemyDef = ENEMIES[config.rooms[nextRoomIdx]];
-    const nextEnemyHpVal = Math.round(nextEnemyDef.baseHp * hpMult);
-    enemyHpRef.current = nextEnemyHpVal;
-    setEnemyHp(nextEnemyHpVal);
+    if (isEndless) {
+      const nextFloor = currentFloor + 1;
+      const nextInfo = getEndlessFloorEnemy(nextFloor);
+      const nextDef = ENEMIES[nextInfo.enemyId];
+      const nextHp = Math.round(nextDef.baseHp * (1 + (nextFloor - 1) * 0.24));
+      enemyHpRef.current = nextHp;
+      setEnemyHp(nextHp);
+      setCurrentFloor(nextFloor);
+    } else {
+      const nextRoomIdx = roomIndex + 1;
+      const nextEnemyDef = ENEMIES[config.rooms[nextRoomIdx]];
+      const nextHp = Math.round(nextEnemyDef.baseHp * hpMult);
+      enemyHpRef.current = nextHp;
+      setEnemyHp(nextHp);
+      setRoomIndex(nextRoomIdx);
+    }
     transitioningRef.current = false;
+  };
+
+  const pickRelic = (relicId: RelicEffectKey) => {
+    soundEngine.playLevelUp();
+    const nextCounts = {
+      ...relicCountsRef.current,
+      [relicId]: (relicCountsRef.current[relicId] ?? 0) + 1,
+    };
+    relicCountsRef.current = nextCounts;
+    setRelicCounts(nextCounts);
+    advanceToNextEncounter(nextCounts.room_shield ?? 0);
+  };
+
+  const restAtCampfire = () => {
+    soundEngine.playHeal();
+    const heal = Math.round(maxHp * 0.4);
+    heroHpRef.current = Math.min(maxHp, heroHpRef.current + heal);
+    setHeroHp(heroHpRef.current);
+    spawnFloater(`+${heal} HP`, '#34d399', 'hero');
+    advanceToNextEncounter(relicCountsRef.current.room_shield ?? 0);
   };
 
   useEffect(() => {
@@ -524,8 +695,8 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     setMonsterAnim('idle');
     bossEnragedRef.current = false;
     setBossEnraged(false);
-    if (activeRelics.includes('room_shield')) {
-      heroShieldRef.current += 25;
+    if (!isEndless && getRelicStacks('room_shield') > 0) {
+      heroShieldRef.current += 25 * getRelicStacks('room_shield');
       setHeroShield(heroShieldRef.current);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -554,7 +725,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       if (expired.length > 0 && !transitioningRef.current) {
         setWordsSync((prev) => prev.filter((w) => now - w.createdAt < w.durationMs));
         setCombo(0);
-        expired.forEach(() => damageHero(enemyDef.attackDamage));
+        expired.forEach(() => damageHero(effectiveEnemyDamage));
       }
     }, 100);
     return () => {
@@ -564,7 +735,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   }, [
     bossEnraged,
     damageHero,
-    enemyDef.attackDamage,
+    effectiveEnemyDamage,
     enemyDef.spawnIntervalMs,
     finishRun,
     isWorldBoss,
@@ -600,6 +771,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       }
 
       if (chip.isSpell) {
+        if (getRelicStacks('chronos_grace') > 0) {
+          setTimeFrozenUntil(Date.now() + 2500);
+        }
         void castClassSpell();
         return;
       }
@@ -615,31 +789,59 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
       let dmg = baseDamage;
       if (overdriveRef.current) dmg *= 1.35;
+      const frenzyStacks = getRelicStacks('blood_frenzy');
+      if (frenzyStacks > 0) {
+        dmg *= 1 + Math.min(0.6, newCombo * 0.03) * frenzyStacks;
+      }
+
       let isCrit = newCombo % 5 === 0 || chip.text.length >= 8;
-      if (activeRelics.includes('long_word_crit') && chip.text.length >= 7) dmg *= 1.4;
-      if (activeRelics.includes('first_strike') && newRoomWords === 1) {
-        dmg *= 2.5;
+      const longStacks = getRelicStacks('long_word_crit');
+      if (longStacks > 0 && chip.text.length >= 7) dmg *= 1 + 0.4 * longStacks;
+
+      const fsStacks = getRelicStacks('first_strike');
+      if (fsStacks > 0 && newRoomWords === 1) {
+        dmg *= 2.5 + (fsStacks - 1) * 0.75;
         isCrit = true;
       }
-      if (activeRelics.includes('speed_damage') && currentWpm > 45) dmg *= 1.25;
-      if (activeRelics.includes('double_hit_5') && newWords % 5 === 0) {
-        dmg *= 2;
+
+      const spdStacks = getRelicStacks('speed_damage');
+      if (spdStacks > 0 && currentWpm > 45) dmg *= 1 + 0.25 * spdStacks;
+
+      const dblStacks = getRelicStacks('double_hit_5');
+      if (dblStacks > 0 && newWords % 5 === 0) {
+        dmg *= 1 + dblStacks;
         isCrit = true;
       }
+
       if (isCrit) {
-        dmg *= heroClassDef.critMultiplier;
-        if (activeRelics.includes('burn_dot')) dmg += 10;
+        dmg *= critMult;
+        dmg += 12 * getRelicStacks('burn_dot');
+      }
+
+      const chainStacks = getRelicStacks('chain_lightning');
+      if (chainStacks > 0 && newWords % 3 === 0) {
+        const bolt = 28 * chainStacks;
+        dmg += bolt;
+        spawnFloater(`⚡+${bolt}`, '#38bdf8', 'enemy');
       }
       dmg = Math.round(dmg);
 
-      if (activeRelics.includes('combo_heal') && newCombo % 8 === 0) {
-        heroHpRef.current = Math.min(maxHp, heroHpRef.current + 8);
+      const healStacks = getRelicStacks('combo_heal');
+      if (healStacks > 0 && newCombo % 8 === 0) {
+        const healAmt = 8 * healStacks;
+        heroHpRef.current = Math.min(maxHp, heroHpRef.current + healAmt);
         setHeroHp(heroHpRef.current);
-        spawnFloater('+8 HP', '#34d399', 'hero');
+        spawnFloater(`+${healAmt} HP`, '#34d399', 'hero');
+      }
+
+      const frostStacks = getRelicStacks('frost_armor');
+      if (frostStacks > 0 && newWords % 6 === 0) {
+        heroShieldRef.current += 12 * frostStacks;
+        setHeroShield(heroShieldRef.current);
       }
 
       const chargeGain = Math.round(
-        heroClassDef.spellChargePerWord * (activeRelics.includes('spell_charge') ? 1.45 : 1)
+        spellChargeBase * (1 + 0.45 * getRelicStacks('spell_charge'))
       );
       setSpellCharge((c) => Math.min(100, c + chargeGain));
 
@@ -657,20 +859,20 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       applyEnemyDamage(dmg);
     },
     [
-      activeRelics,
       applyEnemyDamage,
       baseDamage,
       castClassSpell,
       combo,
       correctKeys,
+      critMult,
+      getRelicStacks,
       heroClassDef.color,
-      heroClassDef.critMultiplier,
-      heroClassDef.spellChargePerWord,
       maxHp,
       profile.hero_class,
       roomWordsCleared,
       setWordsSync,
       spawnFloater,
+      spellChargeBase,
       startedAt,
       triggerHeroAnim,
       triggerMonsterAnim,
@@ -748,7 +950,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           soundEngine.playError();
           setShakeUi(true);
           window.setTimeout(() => setShakeUi(false), 200);
-          if (activeRelics.includes('mistake_forgiveness') && !mistakeUsedInRoom) {
+          if (getRelicStacks('mistake_forgiveness') > 0 && !mistakeUsedInRoom) {
             setMistakeUsedInRoom(true);
             spawnFloater(lang === 'fr' ? 'Pardonné' : 'Forgiven', '#2dd4bf', 'hero');
           } else {
@@ -760,10 +962,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    activeRelics,
     castClassSpell,
     combo,
     completeWord,
+    getRelicStacks,
     lang,
     lockedWordId,
     mistakeUsedInRoom,
@@ -778,6 +980,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const elapsedMins = Math.max(0.05, (Date.now() - startedAt) / 60000);
   const liveWpm = Math.round(correctKeys / 5 / elapsedMins);
   const liveAcc = totalKeys > 0 ? Math.round((correctKeys / totalKeys) * 100) : 100;
+  const relicEntries = Object.entries(relicCounts) as [RelicEffectKey, number][];
 
   return (
     <div
@@ -788,7 +991,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       {/* Full-bleed 3D Battle Arena */}
       <div className="absolute inset-0">
         <BattleScene
-          biomeId={config.biome}
+          biomeId={activeBiomeId}
           heroClass={profile.hero_class}
           weaponKey={profile.equipped_weapon}
           auraKey={profile.equipped_aura}
@@ -811,7 +1014,12 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             {/* Hero Status */}
             <div className="w-1/3 space-y-1.5">
               <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-white">{profile.username}</span>
+                <span className="truncate text-white">
+                  {profile.username}
+                  {profile.ascension_level > 0 && (
+                    <span className="ml-1 text-amber-300">★{profile.ascension_level}</span>
+                  )}
+                </span>
                 <span className="flex items-center gap-2 font-mono-game">
                   {heroShield > 0 && (
                     <span className="flex items-center gap-0.5 text-sky-300">
@@ -856,7 +1064,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
               <div className="text-[10px] font-bold tracking-widest text-amber-300 uppercase">
                 {isWorldBoss
                   ? `${config.title} • ${raidTimeLeft}s`
-                  : `${config.title} • ${roomIndex + 1}/${config.rooms.length}`}
+                  : isEndless
+                  ? `${lang === 'fr' ? 'Étage' : 'Floor'} ${currentFloor}${currentFloor % 5 === 0 ? ' • BOSS' : ''}`
+                  : `${config.title} • ${roomIndex + 1}/${config.rooms.length}${
+                      (config.masteryTier ?? 1) > 1 ? ` • T${config.masteryTier}` : ''
+                    }`}
               </div>
               <div className="mt-0.5 flex items-center gap-3 font-mono-game text-xs font-bold">
                 <span className="text-amber-300">{liveWpm} WPM</span>
@@ -878,7 +1090,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 <span className="font-mono-game text-fuchsia-300">
                   {isWorldBoss ? `${totalDamageDealt} DMG` : `${enemyHp}/${enemyMaxHp}`}
                 </span>
-                <span className={enemyDef.isBoss ? 'text-amber-300' : 'text-white'}>
+                <span className={enemyDef.isBoss ? 'truncate text-amber-300' : 'truncate text-white'}>
                   {bossEnraged ? `🔥 ${enemyDef.name[lang]}` : enemyDef.name[lang]}
                 </span>
               </div>
@@ -910,9 +1122,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             </div>
           </div>
 
-          {activeRelics.length > 0 && (
+          {relicEntries.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-700/40 pt-2">
-              {activeRelics.map((rk) => {
+              {relicEntries.map(([rk, count]) => {
                 const r = RELICS[rk];
                 return (
                   <span
@@ -922,6 +1134,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                     title={r.desc[lang]}
                   >
                     {r.name[lang]}
+                    {count > 1 ? ` ×${count}` : ''}
                   </span>
                 );
               })}
@@ -1063,12 +1276,18 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         </div>
       )}
 
-      {/* Roguelite Relic Draft Modal */}
+      {/* Roguelite Relic Draft / Endless Between-Floors Modal */}
       {relicDraft && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="glass-panel animate-pop-in w-full max-w-2xl rounded-2xl p-6 text-center">
             <div className="text-xs font-bold tracking-widest text-amber-300 uppercase">
-              {lang === 'fr' ? 'Salle nettoyée !' : 'Room Cleared!'}
+              {isEndless
+                ? lang === 'fr'
+                  ? `Étage ${currentFloor} vaincu !`
+                  : `Floor ${currentFloor} Cleared!`
+                : lang === 'fr'
+                ? 'Salle nettoyée !'
+                : 'Room Cleared!'}
             </div>
             <h2 className="font-fantasy mt-1 text-3xl font-bold text-white">
               {lang === 'fr' ? 'Choisissez une Relique' : 'Choose a Relic'}
@@ -1076,6 +1295,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               {relicDraft.map((rk) => {
                 const r = RELICS[rk];
+                const curStacks = relicCounts[rk] ?? 0;
                 return (
                   <button
                     key={rk}
@@ -1090,6 +1310,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                     </div>
                     <div className="font-fantasy text-sm font-bold text-white">
                       {r.name[lang]}
+                      {curStacks > 0 && (
+                        <span className="ml-1 text-xs text-amber-300">
+                          (×{curStacks + 1})
+                        </span>
+                      )}
                     </div>
                     <div className="text-[10px] font-bold uppercase" style={{ color: r.color }}>
                       {r.rarity}
@@ -1099,6 +1324,27 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 );
               })}
             </div>
+
+            {isEndless && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-slate-700/40 pt-4">
+                <button
+                  onClick={restAtCampfire}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  <Heart className="h-3.5 w-3.5" />
+                  {lang === 'fr' ? 'Repos au Feu (+40% PV)' : 'Campfire Rest (+40% HP)'}
+                </button>
+                <button
+                  onClick={() => void finishRun(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25"
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  {lang === 'fr'
+                    ? `Encaisser & Quitter (Étage ${currentFloor})`
+                    : `Cash Out & Exit (Floor ${currentFloor})`}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1117,6 +1363,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 ? lang === 'fr'
                   ? 'Assaut terminé !'
                   : 'Raid Complete!'
+                : isEndless
+                ? lang === 'fr'
+                  ? `Étage ${summary.highestFloor ?? 0} atteint !`
+                  : `Reached Floor ${summary.highestFloor ?? 0}!`
                 : summary.victory
                 ? lang === 'fr'
                   ? 'Victoire !'
@@ -1125,6 +1375,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 ? 'Défaite...'
                 : 'Defeated...'}
             </h2>
+            {summary.masteryCleared && (
+              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-purple-500/20 px-3 py-1 text-xs font-bold text-purple-200 ring-1 ring-purple-400/40">
+                ★ {lang === 'fr' ? `Tier ${summary.masteryCleared} maîtrisé !` : `Tier ${summary.masteryCleared} Mastered!`}
+              </div>
+            )}
             {summary.leveledUp && (
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300 ring-1 ring-amber-400/40">
                 <Sparkles className="h-3.5 w-3.5" />

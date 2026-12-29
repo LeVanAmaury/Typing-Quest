@@ -339,6 +339,10 @@ export function SanctuaryScene({
       ? '#4c1d95'
       : biomeTheme === 'code_sanctuary'
       ? '#0e7490'
+      : biomeTheme === 'glacier'
+      ? '#0369a1'
+      : biomeTheme === 'citadel'
+      ? '#6b21a8'
       : '#166534';
 
   return (

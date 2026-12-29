@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { BIOMES, ENEMIES, getDailyRunConfig, getWeeklyWorldBoss } from './data/gameData';
+import { BIOMES, ENEMIES, getDailyRunConfig, getEndlessFloorEnemy, getWeeklyWorldBoss } from './data/gameData';
 import { GameStoreProvider, useGameStore } from './hooks/useGameStore';
 import { AuthModal } from './components/ui/AuthModal';
 import { BossesView } from './components/ui/BossesView';
 import { CombatView } from './components/ui/CombatView';
 import { DailyRunView } from './components/ui/DailyRunView';
+import { EndlessTowerView } from './components/ui/EndlessTowerView';
 import { ExpeditionsView } from './components/ui/ExpeditionsView';
 import { HeroProfileView } from './components/ui/HeroProfileView';
 import { QuestsView } from './components/ui/QuestsView';
@@ -41,7 +42,7 @@ function TypingQuestApp() {
     });
   };
 
-  const handleStartBiome = (biomeId: BiomeId) => {
+  const handleStartBiome = (biomeId: BiomeId, tier = 1) => {
     const biome = BIOMES[biomeId];
     launchCombat({
       mode: 'dungeon',
@@ -49,10 +50,12 @@ function TypingQuestApp() {
       title: biome.name[lang],
       rooms: [...biome.enemies, biome.bossId],
       wordPool: biome.wordPool,
+      masteryTier: tier,
+      masteryKey: `biome_${biomeId}`,
     });
   };
 
-  const handleStartBoss = (bossId: EnemyId) => {
+  const handleStartBoss = (bossId: EnemyId, tier = 1) => {
     const boss = ENEMIES[bossId];
     const biome = BIOMES[boss.biome];
     launchCombat({
@@ -62,6 +65,8 @@ function TypingQuestApp() {
       rooms: [bossId],
       wordPool: biome.wordPool,
       bossId,
+      masteryTier: tier,
+      masteryKey: `boss_${bossId}`,
     });
   };
 
@@ -71,10 +76,23 @@ function TypingQuestApp() {
       mode: 'quest',
       biome: quest.biome,
       title: quest.name[lang],
-      rooms: [quest.enemyId],
+      rooms: quest.rooms && quest.rooms.length > 0 ? quest.rooms : [quest.enemyId],
       wordPool: biome.wordPool,
       customWords: quest.words[lang],
       questId: quest.id,
+    });
+  };
+
+  const handleStartEndless = (startFloor: number) => {
+    const info = getEndlessFloorEnemy(startFloor);
+    launchCombat({
+      mode: 'endless',
+      biome: info.biomeId,
+      title: lang === 'fr' ? 'Tour Infinie' : 'Endless Spire',
+      rooms: [info.enemyId],
+      wordPool: BIOMES[info.biomeId].wordPool,
+      isEndless: true,
+      startFloor,
     });
   };
 
@@ -118,6 +136,7 @@ function TypingQuestApp() {
         <SanctuaryOverlay onNavigate={setView} onStartDaily={handleStartDaily} />
       )}
       {view === 'daily' && <DailyRunView onStartDaily={handleStartDaily} />}
+      {view === 'tower' && <EndlessTowerView onStartEndless={handleStartEndless} />}
       {view === 'world_boss' && <WorldBossView onStartWorldBoss={handleStartWorldBoss} />}
       {view === 'expeditions' && <ExpeditionsView onStartBiome={handleStartBiome} />}
       {view === 'bosses' && <BossesView onStartBoss={handleStartBoss} />}

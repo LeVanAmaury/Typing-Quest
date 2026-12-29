@@ -69,6 +69,16 @@ export const WORDLISTS: Record<Lang, Record<WordPool, string[]>> = {
       'les', 'étoiles', 'veillent', 'sur', 'le', 'héros', 'fidèle', 'à', 'son', 'rituel.',
       'au', 'cœur', 'du', 'volcan,', 'le', 'feu', 'répond', 'à', 'la', 'vitesse.',
     ],
+    long_words: [
+      'chevalier', 'incantation', 'catastrophe', 'labyrinthique', 'éblouissant', 'sanctuaire',
+      'prophétie', 'constellation', 'alchimiste', 'crépuscule', 'métamorphose', 'impénétrable',
+      'inexpugnable', 'archimage', 'citadelle', 'avalanche', 'stalactite', 'cristallin',
+      'givre-éternel', 'lame-runique', 'porte-étoile', 'garde-feu', 'brise-glace', 'ténèbres',
+      'souffrance', 'triomphant', 'éternité', 'mystérieux', 'invincible', 'apocalypse',
+      'phosphorescent', 'résonance', 'harmonie', 'splendeur', 'vertigineux', 'glaciaire',
+      'stratagème', 'chronique', 'parchemin', 'forgeron', 'ascension', 'renaissance',
+      'tempête-bleue', 'voile-nocturne', 'cœur-de-givre', 'croc-acier', 'clairvoyance',
+    ],
   },
   en: {
     simple: [
@@ -134,6 +144,16 @@ export const WORDLISTS: Record<Lang, Record<WordPool, string[]>> = {
       'a', 'single', 'flawless', 'combo', 'outshines', 'a', 'hundred', 'hasty', 'strikes.',
       'the', 'stars', 'watch', 'over', 'every', 'hero', 'devoted', 'to', 'the', 'daily', 'ritual.',
       'deep', 'within', 'the', 'volcano,', 'ember', 'and', 'focus', 'turn', 'into', 'legend.',
+    ],
+    long_words: [
+      'spellbinder', 'incantation', 'catastrophe', 'labyrinthine', 'shimmering', 'sanctuary',
+      'prophecy', 'constellation', 'alchemist', 'twilight', 'metamorphosis', 'impenetrable',
+      'unbreakable', 'archmage', 'citadel', 'avalanche', 'stalactite', 'crystalline',
+      'frost-eternal', 'rune-blade', 'star-gate', 'fire-guard', 'ice-breaker', 'darkness',
+      'endurance', 'triumphant', 'eternity', 'mysterious', 'invincible', 'apocalypse',
+      'phosphorescent', 'resonance', 'harmony', 'splendor', 'vertiginous', 'glacial',
+      'stratagem', 'chronicle', 'parchment', 'blacksmith', 'ascension', 'rebirth',
+      'blue-tempest', 'night-veil', 'frost-heart', 'steel-fang', 'clairvoyance',
     ],
   },
 };

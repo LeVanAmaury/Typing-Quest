@@ -11,10 +11,12 @@ import type {
   EnemyId,
   HeroClass,
   Lang,
+  MasteryTierDef,
   QuestDef,
   RelicDef,
   RelicEffectKey,
   ShopItemDef,
+  TowerMilestoneDef,
   WorldBossConfig,
 } from '../types/game';
 import {
@@ -186,9 +188,108 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
     rewardInk: 60,
     rewardXp: 420,
   },
+  glacier: {
+    id: 'glacier',
+    name: { fr: 'Abîme Glacial', en: 'Glacial Abyss' },
+    subtitle: { fr: 'Longs mots & composés', en: 'Long & compound words' },
+    desc: {
+      fr: 'Une toundra cristalline où l’Archonte de Givre teste votre endurance sur des incantations complexes.',
+      en: 'A crystalline tundra where the Frost Archon tests your endurance on long incantations.',
+    },
+    wordPool: 'long_words',
+    focusRequired: 8,
+    minLevel: 9,
+    bossId: 'frost_archon',
+    enemies: ['wraith', 'skeleton', 'ember_elemental'],
+    skyColor: '#061a2b',
+    fogColor: '#0b2d47',
+    groundColor: '#133c55',
+    accentColor: '#7dd3fc',
+    ambientColor: '#e0f2fe',
+    rewardGold: 360,
+    rewardInk: 85,
+    rewardXp: 580,
+  },
+  citadel: {
+    id: 'citadel',
+    name: { fr: 'Citadelle des Anciens', en: 'Citadel of Ancients' },
+    subtitle: { fr: 'Phrases & vitesse extrême', en: 'Quotes & extreme speed' },
+    desc: {
+      fr: 'Le sommet du monde où le Titan d’Encre veille sur les chroniques éternelles.',
+      en: 'The summit of the realm where the Ink Titan guards eternal chronicles.',
+    },
+    wordPool: 'quotes',
+    focusRequired: 10,
+    minLevel: 12,
+    bossId: 'ink_titan',
+    enemies: ['ember_elemental', 'wraith', 'skeleton'],
+    skyColor: '#190826',
+    fogColor: '#290d3f',
+    groundColor: '#1b112c',
+    accentColor: '#e879f9',
+    ambientColor: '#f5d0fe',
+    rewardGold: 520,
+    rewardInk: 125,
+    rewardXp: 820,
+  },
 };
 
-export const BIOME_ORDER: BiomeId[] = ['forest', 'cavern', 'volcano', 'code_sanctuary'];
+export const BIOME_ORDER: BiomeId[] = [
+  'forest',
+  'cavern',
+  'volcano',
+  'code_sanctuary',
+  'glacier',
+  'citadel',
+];
+
+export const MASTERY_TIERS: MasteryTierDef[] = [
+  {
+    tier: 1,
+    name: { fr: 'Normal', en: 'Normal' },
+    color: '#94a3b8',
+    hpMult: 1,
+    dmgMult: 1,
+    timerMult: 1,
+    rewardMult: 1,
+  },
+  {
+    tier: 2,
+    name: { fr: 'Vétéran', en: 'Veteran' },
+    color: '#34d399',
+    hpMult: 1.55,
+    dmgMult: 1.25,
+    timerMult: 0.92,
+    rewardMult: 1.55,
+  },
+  {
+    tier: 3,
+    name: { fr: 'Épique', en: 'Epic' },
+    color: '#a78bfa',
+    hpMult: 2.35,
+    dmgMult: 1.55,
+    timerMult: 0.84,
+    rewardMult: 2.35,
+  },
+  {
+    tier: 4,
+    name: { fr: 'Mythique', en: 'Mythic' },
+    color: '#f97316',
+    hpMult: 3.5,
+    dmgMult: 1.9,
+    timerMult: 0.77,
+    rewardMult: 3.4,
+  },
+  {
+    tier: 5,
+    name: { fr: 'Légendaire', en: 'Legendary' },
+    color: '#fbbf24',
+    hpMult: 5.2,
+    dmgMult: 2.35,
+    timerMult: 0.71,
+    rewardMult: 5.0,
+  },
+];
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
   goblin: {
@@ -313,27 +414,53 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     rewardInk: 100,
     biome: 'code_sanctuary',
   },
+  frost_archon: {
+    id: 'frost_archon',
+    name: { fr: 'Archonte de Givre', en: 'Frost Archon' },
+    title: { fr: 'Souverain de l’Abîme Glacial', en: 'Sovereign of the Glacial Abyss' },
+    isBoss: true,
+    baseHp: 740,
+    attackDamage: 34,
+    timerSeconds: 5.4,
+    spawnIntervalMs: 1780,
+    minLevel: 9,
+    primaryColor: '#0284c7',
+    secondaryColor: '#0c4a6e',
+    glowColor: '#7dd3fc',
+    rewardXp: 760,
+    rewardGold: 520,
+    rewardInk: 140,
+    biome: 'glacier',
+  },
   ink_titan: {
     id: 'ink_titan',
     name: { fr: 'Titan d’Encre', en: 'Ink Titan' },
-    title: { fr: 'Colosse Hebdomadaire', en: 'Weekly Raid Colossus' },
+    title: { fr: 'Colosse de la Citadelle', en: 'Citadel Colossus' },
     isBoss: true,
-    baseHp: 9999,
-    attackDamage: 24,
-    timerSeconds: 5.8,
-    spawnIntervalMs: 1750,
-    minLevel: 1,
+    baseHp: 1100,
+    attackDamage: 38,
+    timerSeconds: 5.2,
+    spawnIntervalMs: 1680,
+    minLevel: 12,
     primaryColor: '#1e1b4b',
     secondaryColor: '#3b0764',
     glowColor: '#f472b6',
-    rewardXp: 320,
-    rewardGold: 220,
-    rewardInk: 65,
-    biome: 'code_sanctuary',
+    rewardXp: 1050,
+    rewardGold: 720,
+    rewardInk: 200,
+    biome: 'citadel',
   },
 };
 
-export const BOSS_LIST: EnemyId[] = ['stone_golem', 'number_lich', 'obsidian_dragon'];
+export const BOSS_LIST: EnemyId[] = [
+  'stone_golem',
+  'number_lich',
+  'obsidian_dragon',
+  'frost_archon',
+  'ink_titan',
+];
+
+export const ALL_ENEMY_IDS: EnemyId[] = Object.keys(ENEMIES) as EnemyId[];
 
 export const RELICS: Record<RelicEffectKey, RelicDef> = {
   long_word_crit: {
@@ -355,7 +482,7 @@ export const RELICS: Record<RelicEffectKey, RelicDef> = {
   burn_dot: {
     id: 'burn_dot',
     name: { fr: 'Cendre Ardente', en: 'Searing Ash' },
-    desc: { fr: 'Chaque critique ajoute +10 dégâts bonus.', en: 'Every crit deals +10 bonus burn damage.' },
+    desc: { fr: 'Chaque critique ajoute +12 dégâts bonus.', en: 'Every crit deals +12 bonus burn damage.' },
     rarity: 'rare',
     icon: 'Flame',
     color: '#f97316',
@@ -363,7 +490,7 @@ export const RELICS: Record<RelicEffectKey, RelicDef> = {
   extra_time: {
     id: 'extra_time',
     name: { fr: 'Sablier Runique', en: 'Rune Hourglass' },
-    desc: { fr: '+1.8s sur le chrono de chaque mot.', en: '+1.8s to every word timer.' },
+    desc: { fr: '+1.6s sur le chrono de chaque mot.', en: '+1.6s to every word timer.' },
     rarity: 'common',
     icon: 'Hourglass',
     color: '#38bdf8',
@@ -432,13 +559,79 @@ export const RELICS: Record<RelicEffectKey, RelicDef> = {
     icon: 'BookOpen',
     color: '#34d399',
   },
+  chain_lightning: {
+    id: 'chain_lightning',
+    name: { fr: 'Foudre en Chaîne', en: 'Chain Lightning' },
+    desc: { fr: 'Tous les 3 mots, inflige +28 dégâts foudre.', en: 'Every 3rd word deals +28 lightning dmg.' },
+    rarity: 'epic',
+    icon: 'Zap',
+    color: '#38bdf8',
+  },
+  ink_vampire: {
+    id: 'ink_vampire',
+    name: { fr: 'Vampire d’Encre', en: 'Ink Vampire' },
+    desc: { fr: 'Vaincre un ennemi soigne +20 PV.', en: 'Defeating an enemy restores +20 HP.' },
+    rarity: 'rare',
+    icon: 'Heart',
+    color: '#f472b6',
+  },
+  phoenix_heart: {
+    id: 'phoenix_heart',
+    name: { fr: 'Cœur de Phénix', en: 'Phoenix Heart' },
+    desc: { fr: 'Vous ressuscite à 50% PV une fois par run.', en: 'Revive at 50% HP once per run.' },
+    rarity: 'epic',
+    icon: 'Flame',
+    color: '#fb923c',
+  },
+  chronos_grace: {
+    id: 'chronos_grace',
+    name: { fr: 'Grâce de Chronos', en: 'Chronos Grace' },
+    desc: { fr: 'Les mots de sort figent aussi le temps 2.5s.', en: 'Spell words also freeze timers for 2.5s.' },
+    rarity: 'rare',
+    icon: 'Hourglass',
+    color: '#22d3ee',
+  },
+  double_spell: {
+    id: 'double_spell',
+    name: { fr: 'Sceau Gémeau', en: 'Twin Sigil' },
+    desc: { fr: 'Vos Sorts de Classe infligent +55% dégâts.', en: 'Your Class Spells deal +55% damage.' },
+    rarity: 'epic',
+    icon: 'Sparkles',
+    color: '#e879f9',
+  },
+  frost_armor: {
+    id: 'frost_armor',
+    name: { fr: 'Armure de Givre', en: 'Frost Armor' },
+    desc: { fr: '+12 Bouclier tous les 6 mots tapés.', en: '+12 Shield every 6 words typed.' },
+    rarity: 'common',
+    icon: 'Shield',
+    color: '#7dd3fc',
+  },
+  treasure_hunter: {
+    id: 'treasure_hunter',
+    name: { fr: 'Chasseur de Trésors', en: 'Treasure Hunter' },
+    desc: { fr: '+40% Éclats d’Encre gagnés en fin de run.', en: '+40% Ink Shards earned per run.' },
+    rarity: 'rare',
+    icon: 'Coins',
+    color: '#c084fc',
+  },
+  blood_frenzy: {
+    id: 'blood_frenzy',
+    name: { fr: 'Frénésie Sanglante', en: 'Blood Frenzy' },
+    desc: { fr: '+3% dégâts par pile de combo (max +60%).', en: '+3% damage per combo stack (max +60%).' },
+    rarity: 'epic',
+    icon: 'Flame',
+    color: '#ef4444',
+  },
 };
 
 export const RELIC_KEYS: RelicEffectKey[] = Object.keys(RELICS) as RelicEffectKey[];
 
 export const STORY_QUESTS: QuestDef[] = [
+  // --- CHAPTER I: Awakening of the Scribe ---
   {
     id: 'quest_forgeron',
+    chapter: 1,
     name: { fr: 'Aider le Forgeron', en: 'Help the Blacksmith' },
     desc: {
       fr: 'La quête originale : forgez les lames au rythme de l’enclume avant que le feu ne meure.',
@@ -458,6 +651,7 @@ export const STORY_QUESTS: QuestDef[] = [
   },
   {
     id: 'quest_parchemin',
+    chapter: 1,
     name: { fr: 'Le Parchemin Ancien', en: 'The Ancient Scroll' },
     desc: {
       fr: 'Aidez l’archiviste à déchiffrer un manuscrit royal rempli de ponctuation.',
@@ -476,6 +670,7 @@ export const STORY_QUESTS: QuestDef[] = [
   },
   {
     id: 'quest_rune_gate',
+    chapter: 1,
     name: { fr: 'Les Portes Runiques', en: 'The Rune Gates' },
     desc: {
       fr: 'Récitez les glyphes de la forêt pour sceller le portail des spectres.',
@@ -494,6 +689,7 @@ export const STORY_QUESTS: QuestDef[] = [
   },
   {
     id: 'quest_caldera_math',
+    chapter: 1,
     name: { fr: 'Alchimie Volcanique', en: 'Volcanic Alchemy' },
     desc: {
       fr: 'Stabilisez les dosages du volcan avant l’éruption finale.',
@@ -513,6 +709,7 @@ export const STORY_QUESTS: QuestDef[] = [
   },
   {
     id: 'quest_compiler',
+    chapter: 1,
     name: { fr: 'Le Compilateur Perdu', en: 'The Lost Compiler' },
     desc: {
       fr: 'Réparez les incantations de code qui protègent le Sanctuaire.',
@@ -530,27 +727,280 @@ export const STORY_QUESTS: QuestDef[] = [
     rewardInk: 48,
   },
   {
-    id: 'quest_dragonslayer',
-    name: { fr: 'L’Éveil du Dragon', en: 'Awakening the Dragon' },
+    id: 'quest_golem_awakens',
+    chapter: 1,
+    name: { fr: 'Le Colosse de la Clairière', en: 'Colossus of the Glade' },
     desc: {
-      fr: 'Affrontez les incantations ultimes du Dragon d’Obsidienne.',
-      en: 'Face the final incantations of the Obsidian Dragon.',
+      fr: 'Affrontez une avant-garde suivie du Golem de Pierre pour clore le Chapitre I.',
+      en: 'Defeat the vanguard and the Stone Golem to complete Chapter I.',
     },
     minLevel: 6,
-    biome: 'code_sanctuary',
-    enemyId: 'obsidian_dragon',
+    biome: 'forest',
+    enemyId: 'stone_golem',
+    rooms: ['goblin', 'stone_golem'],
     words: {
-      fr: ['dragon', 'obsidienne', 'sanctuaire', 'flamme', 'eternel', 'couronne', 'destin', 'glorieux', 'foudre', 'abyme', 'victoire', 'legende'],
-      en: ['dragon', 'obsidian', 'sanctuary', 'flame', 'eternal', 'crown', 'destiny', 'glorious', 'thunder', 'abyss', 'victory', 'legend'],
+      fr: ['roche', 'pierre', 'trembler', 'foudre', 'marteau', 'briser', 'golem', 'victoire', 'enclume', 'rune', 'acier', 'gardien'],
+      en: ['rock', 'stone', 'tremble', 'thunder', 'hammer', 'shatter', 'golem', 'victory', 'anvil', 'rune', 'steel', 'warden'],
     },
-    rewardXp: 460,
+    rewardXp: 420,
+    rewardGold: 280,
+    rewardInk: 65,
+    lootItemKey: 'title_golem_slayer',
+  },
+
+  // --- CHAPTER II: Elemental Trials ---
+  {
+    id: 'quest_ch2_echoes',
+    chapter: 2,
+    name: { fr: 'Échos d’Améthyste', en: 'Amethyst Echoes' },
+    desc: {
+      fr: 'Des spectres multiplient la ponctuation dans les profondeurs des cavernes.',
+      en: 'Wraiths unleash rapid punctuation waves inside the deep caverns.',
+    },
+    minLevel: 7,
+    biome: 'cavern',
+    enemyId: 'wraith',
+    rooms: ['skeleton', 'wraith'],
+    words: {
+      fr: ['halte!', 'qui?', 'là:', 'ombre;', 'écho,', 'fuis!', 'cristal.', '"vite!"', '(cache)', 'lune:', 'nuit;', 'aube!'],
+      en: ['halt!', 'who?', 'there:', 'shadow;', 'echo,', 'run!', 'crystal.', '"fast!"', '(hide)', 'moon:', 'night;', 'dawn!'],
+    },
+    rewardXp: 480,
     rewardGold: 320,
     rewardInk: 75,
+  },
+  {
+    id: 'quest_ch2_forge_heart',
+    chapter: 2,
+    name: { fr: 'Le Cœur de la Caldeira', en: 'Heart of the Caldera' },
+    desc: {
+      fr: 'Purifiez les gardiens ardents qui menacent de consumer la Forge.',
+      en: 'Purge the molten guardians threatening to consume the Forge.',
+    },
+    minLevel: 8,
+    biome: 'volcano',
+    enemyId: 'number_lich',
+    rooms: ['ember_elemental', 'number_lich'],
+    words: {
+      fr: ['2048', '777', 'atk+99', 'lv15', '3.141', '500%', 'crit80', 'magma', 'braise', 'cendre', '0xFF', '1337'],
+      en: ['2048', '777', 'atk+99', 'lv15', '3.141', '500%', 'crit80', 'magma', 'ember', 'ash', '0xFF', '1337'],
+    },
+    rewardXp: 560,
+    rewardGold: 380,
+    rewardInk: 90,
+  },
+  {
+    id: 'quest_ch2_frost_gate',
+    chapter: 2,
+    name: { fr: 'Les Portes de Givre', en: 'Gates of Frost' },
+    desc: {
+      fr: 'Brisez le sceau de glace avec des incantations longues et précises.',
+      en: 'Shatter the ice seal using long, precise incantations.',
+    },
+    minLevel: 9,
+    biome: 'glacier',
+    enemyId: 'wraith',
+    rooms: ['skeleton', 'wraith'],
+    words: {
+      fr: ['incantation', 'cristallin', 'avalanche', 'stalactite', 'constellation', 'prophétie', 'labyrinthique', 'glaciaire', 'givre-éternel', 'brise-glace'],
+      en: ['incantation', 'crystalline', 'avalanche', 'stalactite', 'constellation', 'prophecy', 'labyrinthine', 'glacial', 'frost-eternal', 'ice-breaker'],
+    },
+    rewardXp: 640,
+    rewardGold: 430,
+    rewardInk: 105,
+    lootItemKey: 'aura_frost',
+  },
+  {
+    id: 'quest_ch2_syntax_war',
+    chapter: 2,
+    name: { fr: 'Guerre des Compilateurs', en: 'Compiler War' },
+    desc: {
+      fr: 'Défendez le Sanctuaire du Code contre une tempête d’instructions corrompues.',
+      en: 'Defend the Code Sanctuary against a storm of corrupted instructions.',
+    },
+    minLevel: 10,
+    biome: 'code_sanctuary',
+    enemyId: 'wraith',
+    rooms: ['skeleton', 'ember_elemental', 'wraith'],
+    words: {
+      fr: ['interface', 'extends', 'reduce()', 'filter()', 'useFrame', 'useEffect', 'schema', 'index', 'await', '=>', '===', 'export'],
+      en: ['interface', 'extends', 'reduce()', 'filter()', 'useFrame', 'useEffect', 'schema', 'index', 'await', '=>', '===', 'export'],
+    },
+    rewardXp: 720,
+    rewardGold: 480,
+    rewardInk: 118,
+  },
+  {
+    id: 'quest_ch2_dragon_lair',
+    chapter: 2,
+    name: { fr: 'L’Éveil du Dragon', en: 'Awakening the Dragon' },
+    desc: {
+      fr: 'Terrassez le Dragon d’Obsidienne et son escorte pour revendiquer son trésor.',
+      en: 'Slay the Obsidian Dragon and its escort to claim its hoard.',
+    },
+    minLevel: 11,
+    biome: 'code_sanctuary',
+    enemyId: 'obsidian_dragon',
+    rooms: ['wraith', 'obsidian_dragon'],
+    words: {
+      fr: ['dragon', 'obsidienne', 'sanctuaire', 'flamme', 'eternel', 'couronne', 'destin', 'glorieux', 'foudre', 'abîme', 'victoire', 'légende'],
+      en: ['dragon', 'obsidian', 'sanctuary', 'flame', 'eternal', 'crown', 'destiny', 'glorious', 'thunder', 'abyss', 'victory', 'legend'],
+    },
+    rewardXp: 840,
+    rewardGold: 560,
+    rewardInk: 140,
+    lootItemKey: 'title_dragon_tamer',
+  },
+  {
+    id: 'quest_ch2_archon',
+    chapter: 2,
+    name: { fr: 'Chute de l’Archonte', en: 'Fall of the Archon' },
+    desc: {
+      fr: 'Le climax du Chapitre II : affrontez l’Archonte de Givre dans son abîme.',
+      en: 'Chapter II climax: confront the Frost Archon inside the abyss.',
+    },
+    minLevel: 12,
+    biome: 'glacier',
+    enemyId: 'frost_archon',
+    rooms: ['wraith', 'frost_archon'],
+    words: {
+      fr: ['tempête-bleue', 'cœur-de-givre', 'métamorphose', 'impénétrable', 'éternité', 'invincible', 'apocalypse', 'clairvoyance', 'splendeur', 'archimage'],
+      en: ['blue-tempest', 'frost-heart', 'metamorphosis', 'impenetrable', 'eternity', 'invincible', 'apocalypse', 'clairvoyance', 'splendor', 'archmage'],
+    },
+    rewardXp: 980,
+    rewardGold: 660,
+    rewardInk: 165,
+    lootItemKey: 'title_archon_slayer',
+  },
+
+  // --- CHAPTER III: Ascension of the Citadel ---
+  {
+    id: 'quest_ch3_chronicles',
+    chapter: 3,
+    name: { fr: 'Chroniques Oubliées', en: 'Forgotten Chronicles' },
+    desc: {
+      fr: 'Récitez les récits des anciens maîtres sous la pression des gardes.',
+      en: 'Recite the tales of ancient masters under relentless assault.',
+    },
+    minLevel: 13,
+    biome: 'citadel',
+    enemyId: 'skeleton',
+    rooms: ['skeleton', 'wraith'],
+    words: {
+      fr: ['chaque', 'lettre', 'forgée', 'avec', 'précision', 'devient', 'un', 'sort', 'invincible.', 'combo', 'parfait', 'sanctuaire'],
+      en: ['every', 'keystroke', 'forged', 'with', 'precision', 'becomes', 'an', 'unstoppable', 'spell.', 'flawless', 'rhythm', 'sanctuary'],
+    },
+    rewardXp: 1120,
+    rewardGold: 760,
+    rewardInk: 190,
+  },
+  {
+    id: 'quest_ch3_dual_guardians',
+    chapter: 3,
+    name: { fr: 'Les Gardiens Jumeaux', en: 'Twin Guardians' },
+    desc: {
+      fr: 'Enchaînez le Golem de Pierre et la Liche des Chiffres sans répit !',
+      en: 'Defeat the Stone Golem and Number Lich back to back!',
+    },
+    minLevel: 14,
+    biome: 'volcano',
+    enemyId: 'number_lich',
+    rooms: ['stone_golem', 'number_lich'],
+    words: {
+      fr: ['314', '2026', 'pierre', 'lave', 'crit+50', 'enclume', 'marteau', '999', '1024', 'foudre', 'cendre', 'victoire'],
+      en: ['314', '2026', 'stone', 'lava', 'crit+50', 'anvil', 'hammer', '999', '1024', 'thunder', 'ash', 'victory'],
+    },
+    rewardXp: 1300,
+    rewardGold: 880,
+    rewardInk: 220,
+  },
+  {
+    id: 'quest_ch3_ice_and_fire',
+    chapter: 3,
+    name: { fr: 'Givre et Obsidienne', en: 'Frost and Obsidian' },
+    desc: {
+      fr: 'Deux souverains légendaires gardent la dernière marche de la Citadelle.',
+      en: 'Two legendary sovereigns guard the final stair of the Citadel.',
+    },
+    minLevel: 16,
+    biome: 'glacier',
+    enemyId: 'obsidian_dragon',
+    rooms: ['frost_archon', 'obsidian_dragon'],
+    words: {
+      fr: ['constellation', 'obsidienne', 'archimage', 'incantation', 'crépuscule', 'sanctuaire', 'impénétrable', 'éternité', 'glaciaire', 'légende'],
+      en: ['constellation', 'obsidian', 'archmage', 'incantation', 'twilight', 'sanctuary', 'impenetrable', 'eternity', 'glacial', 'legend'],
+    },
+    rewardXp: 1550,
+    rewardGold: 1050,
+    rewardInk: 265,
+  },
+  {
+    id: 'quest_ch3_titan_trial',
+    chapter: 3,
+    name: { fr: 'L’Épreuve du Titan', en: 'Trial of the Titan' },
+    desc: {
+      fr: 'Terrassez le Titan d’Encre en duel singulier au sommet du monde.',
+      en: 'Defeat the Ink Titan in single combat atop the realm.',
+    },
+    minLevel: 17,
+    biome: 'citadel',
+    enemyId: 'ink_titan',
+    rooms: ['ember_elemental', 'ink_titan'],
+    words: {
+      fr: ['celui', 'qui', 'maîtrise', 'son', 'clavier', 'ne', 'craint', 'ni', 'golem', 'ni', 'dragon', 'titan.'],
+      en: ['one', 'who', 'masters', 'the', 'keyboard', 'fears', 'neither', 'golem', 'nor', 'dragon', 'nor', 'titan.'],
+    },
+    rewardXp: 1850,
+    rewardGold: 1280,
+    rewardInk: 320,
+    lootItemKey: 'title_titan_hunter',
+  },
+  {
+    id: 'quest_ch3_grand_gauntlet',
+    chapter: 3,
+    name: { fr: 'Le Grand Tournoi', en: 'The Grand Gauntlet' },
+    desc: {
+      fr: 'Affrontez 3 Boss consécutifs : Dragon, Archonte et Titan !',
+      en: 'Face 3 consecutive Bosses: Dragon, Archon, and Titan!',
+    },
+    minLevel: 18,
+    biome: 'citadel',
+    enemyId: 'ink_titan',
+    rooms: ['obsidian_dragon', 'frost_archon', 'ink_titan'],
+    words: {
+      fr: ['ascension', 'renaissance', 'inexpugnable', 'catastrophe', 'prophétie', 'triomphant', 'sanctuaire', 'excalibur', 'cataclysme', 'légendaire'],
+      en: ['ascension', 'rebirth', 'unbreakable', 'catastrophe', 'prophecy', 'triumphant', 'sanctuary', 'excalibur', 'cataclysm', 'legendary'],
+    },
+    rewardXp: 2400,
+    rewardGold: 1700,
+    rewardInk: 450,
+    lootItemKey: 'weapon_ascended',
+  },
+  {
+    id: 'quest_ch3_eternal_scribe',
+    chapter: 3,
+    name: { fr: 'Le Scribe Éternel', en: 'The Eternal Scribe' },
+    desc: {
+      fr: 'L’ultime défi de l’Histoire : prouvez que votre nom mérite l’immortalité.',
+      en: 'The final story trial: prove your name belongs in eternity.',
+    },
+    minLevel: 20,
+    biome: 'citadel',
+    enemyId: 'ink_titan',
+    rooms: ['number_lich', 'frost_archon', 'obsidian_dragon', 'ink_titan'],
+    words: {
+      fr: ['éternité', 'souffrance', 'triomphant', 'invincible', 'phosphorescent', 'résonance', 'harmonie', 'splendeur', 'vertigineux', 'immortel'],
+      en: ['eternity', 'endurance', 'triumphant', 'invincible', 'phosphorescent', 'resonance', 'harmony', 'splendor', 'vertiginous', 'immortal'],
+    },
+    rewardXp: 3500,
+    rewardGold: 2600,
+    rewardInk: 700,
+    lootItemKey: 'title_ascended',
   },
 ];
 
 export const SHOP_ITEMS: ShopItemDef[] = [
-  // Weapons
+  // Weapons (with real RPG stats!)
   {
     key: 'starter',
     category: 'weapon',
@@ -562,52 +1012,88 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     color: '#94a3b8',
     value: 'starter',
     free: true,
+    bonusDamage: 0,
+    bonusCrit: 0,
   },
   {
     key: 'weapon_ember',
     category: 'weapon',
     name: { fr: 'Lame de Braise', en: 'Ember Blade' },
-    desc: { fr: 'Forgée dans le cœur du volcan, incandescente en 3D.', en: 'Forged inside the volcano, glowing bright in 3D.' },
+    desc: { fr: '+8 DMG • +0.1x Crit. Incandescente en 3D.', en: '+8 DMG • +0.1x Crit. Glowing in 3D.' },
     costGold: 180,
     costInk: 25,
     rarity: 'rare',
     color: '#f97316',
     value: 'ember',
+    bonusDamage: 8,
+    bonusCrit: 0.1,
   },
   {
     key: 'weapon_astral',
     category: 'weapon',
     name: { fr: 'Armement Astral', en: 'Astral Armament' },
-    desc: { fr: 'Canalise l’énergie cyan et violette des étoiles.', en: 'Channels cyan and violet starlight energy.' },
+    desc: { fr: '+16 DMG • +0.2x Crit. Énergie stellaire.', en: '+16 DMG • +0.2x Crit. Starlight power.' },
     costGold: 320,
     costInk: 55,
     rarity: 'epic',
     color: '#22d3ee',
     value: 'astral',
+    bonusDamage: 16,
+    bonusCrit: 0.2,
+  },
+  {
+    key: 'weapon_frost',
+    category: 'weapon',
+    name: { fr: 'Faux de Givre', en: 'Frost Reaper' },
+    desc: { fr: '+24 DMG • +0.25x Crit. Forgée dans la glace.', en: '+24 DMG • +0.25x Crit. Ice-forged edge.' },
+    costGold: 480,
+    costInk: 85,
+    rarity: 'epic',
+    color: '#7dd3fc',
+    value: 'frost',
+    bonusDamage: 24,
+    bonusCrit: 0.25,
   },
   {
     key: 'weapon_gold',
     category: 'weapon',
     name: { fr: 'Relique Solaire', en: 'Solar Relic' },
-    desc: { fr: 'Or pur sacré forgé pour les légendes du clavier.', en: 'Pure sacred gold forged for keyboard legends.' },
-    costGold: 550,
-    costInk: 95,
+    desc: { fr: '+34 DMG • +0.3x Crit. Or sacré pur.', en: '+34 DMG • +0.3x Crit. Pure sacred gold.' },
+    costGold: 620,
+    costInk: 110,
     rarity: 'legendary',
     color: '#fbbf24',
     value: 'solar',
+    bonusDamage: 34,
+    bonusCrit: 0.3,
   },
   {
     key: 'weapon_void',
     category: 'weapon',
     name: { fr: 'Lame du Vide', en: 'Voidblade' },
-    desc: { fr: 'Arme cosmique imprégnée d’encre du Titan.', en: 'Cosmic weapon infused with Titan ink.' },
-    costGold: 780,
-    costInk: 140,
+    desc: { fr: '+46 DMG • +0.4x Crit. Encre cosmique du Titan.', en: '+46 DMG • +0.4x Crit. Cosmic Titan ink.' },
+    costGold: 880,
+    costInk: 160,
     rarity: 'legendary',
     color: '#e879f9',
     value: 'void',
+    bonusDamage: 46,
+    bonusCrit: 0.4,
   },
-  // Auras
+  {
+    key: 'weapon_ascended',
+    category: 'weapon',
+    name: { fr: 'Épée Transcendée', en: 'Ascended Greatsword' },
+    desc: { fr: '+65 DMG • +0.55x Crit. Relique ultime.', en: '+65 DMG • +0.55x Crit. Ultimate relic.' },
+    costGold: 1600,
+    costInk: 320,
+    rarity: 'legendary',
+    color: '#fde047',
+    value: 'ascended',
+    bonusDamage: 65,
+    bonusCrit: 0.55,
+  },
+  // Auras (with real RPG stats!)
   {
     key: 'aura_none',
     category: 'aura',
@@ -624,45 +1110,66 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     key: 'aura_flame',
     category: 'aura',
     name: { fr: 'Aura Enflammée', en: 'Flame Aura' },
-    desc: { fr: 'Hommage au skin Enflammé original — braises 3D en orbite.', en: 'Tribute to the original Flame skin — orbiting 3D embers.' },
+    desc: { fr: '+15 PV • +6 DMG. Braises 3D en orbite.', en: '+15 HP • +6 DMG. Orbiting 3D embers.' },
     costGold: 150,
     costInk: 20,
     rarity: 'rare',
     color: '#fb923c',
     value: 'flame',
+    bonusHp: 15,
+    bonusDamage: 6,
   },
   {
     key: 'aura_emerald',
     category: 'aura',
     name: { fr: 'Aura Émeraude', en: 'Emerald Aura' },
-    desc: { fr: 'Lucioles runiques de la Forêt ancienne.', en: 'Runic fireflies from the ancient Forest.' },
+    desc: { fr: '+30 PV • +15% Or. Lucioles runiques.', en: '+30 HP • +15% Gold. Runic fireflies.' },
     costGold: 220,
     costInk: 35,
     rarity: 'rare',
     color: '#34d399',
     value: 'emerald',
+    bonusHp: 30,
+    bonusGoldMult: 0.15,
+  },
+  {
+    key: 'aura_frost',
+    category: 'aura',
+    name: { fr: 'Aura Glaciale', en: 'Glacial Aura' },
+    desc: { fr: '+25 Bouclier départ • +15 PV.', en: '+25 Start Shield • +15 HP.' },
+    costGold: 360,
+    costInk: 60,
+    rarity: 'epic',
+    color: '#7dd3fc',
+    value: 'frost',
+    bonusShield: 25,
+    bonusHp: 15,
   },
   {
     key: 'aura_stellar',
     category: 'aura',
     name: { fr: 'Aura Stellaire', en: 'Stellar Aura' },
-    desc: { fr: 'Étoiles arcaniques gravitant autour du héros.', en: 'Arcane stars orbiting your hero.' },
-    costGold: 420,
-    costInk: 70,
+    desc: { fr: '+20% XP • +4 Charge de Sort.', en: '+20% XP • +4 Spell Charge.' },
+    costGold: 460,
+    costInk: 80,
     rarity: 'legendary',
     color: '#a855f7',
     value: 'stellar',
+    bonusXpMult: 0.2,
+    bonusSpellCharge: 4,
   },
   {
     key: 'aura_lightning',
     category: 'aura',
     name: { fr: 'Aura Foudre', en: 'Storm Aura' },
-    desc: { fr: 'Arcs électriques cyan survoltés en 3D.', en: 'High-voltage cyan arcs orbiting in 3D.' },
-    costGold: 620,
-    costInk: 110,
+    desc: { fr: '+18 DMG • +6 Charge de Sort.', en: '+18 DMG • +6 Spell Charge.' },
+    costGold: 720,
+    costInk: 130,
     rarity: 'legendary',
     color: '#38bdf8',
     value: 'lightning',
+    bonusDamage: 18,
+    bonusSpellCharge: 6,
   },
   // Themes
   {
@@ -710,6 +1217,28 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     color: '#22d3ee',
     value: 'code_sanctuary',
   },
+  {
+    key: 'theme_glacier',
+    category: 'theme',
+    name: { fr: 'Thème Glacier', en: 'Glacier Theme' },
+    desc: { fr: 'Aurore boréale glacée autour de votre camp.', en: 'Frozen aurora glow around your camp.' },
+    costGold: 420,
+    costInk: 75,
+    rarity: 'epic',
+    color: '#7dd3fc',
+    value: 'glacier',
+  },
+  {
+    key: 'theme_citadel',
+    category: 'theme',
+    name: { fr: 'Thème Citadelle', en: 'Citadel Theme' },
+    desc: { fr: 'Cosmos violet et or de la Citadelle des Anciens.', en: 'Violet & gold cosmos of the Ancient Citadel.' },
+    costGold: 680,
+    costInk: 130,
+    rarity: 'legendary',
+    color: '#e879f9',
+    value: 'citadel',
+  },
   // Titles
   {
     key: 'title_fast',
@@ -745,6 +1274,17 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     value: 'Fléau du Dragon',
   },
   {
+    key: 'title_archon_slayer',
+    category: 'title',
+    name: { fr: 'Briseur de Givre', en: 'Frostbreaker' },
+    desc: { fr: 'Vainqueur de l’Archonte de Givre.', en: 'Vanquisher of the Frost Archon.' },
+    costGold: 520,
+    costInk: 95,
+    rarity: 'epic',
+    color: '#7dd3fc',
+    value: 'Briseur de Givre',
+  },
+  {
     key: 'title_titan_hunter',
     category: 'title',
     name: { fr: 'Chasseur de Titan', en: 'Titan Hunter' },
@@ -754,6 +1294,28 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     rarity: 'legendary',
     color: '#f472b6',
     value: 'Chasseur de Titan',
+  },
+  {
+    key: 'title_spire_lord',
+    category: 'title',
+    name: { fr: 'Seigneur de la Tour', en: 'Spire Lord' },
+    desc: { fr: 'Maître des étages supérieurs de la Tour Infinie.', en: 'Master of the upper Endless Spire floors.' },
+    costGold: 750,
+    costInk: 150,
+    rarity: 'legendary',
+    color: '#fbbf24',
+    value: 'Seigneur de la Tour',
+  },
+  {
+    key: 'title_ascended',
+    category: 'title',
+    name: { fr: 'L’Ascendant', en: 'The Ascended' },
+    desc: { fr: 'Transcendance ultime au-delà des cycles.', en: 'Ultimate transcendence beyond the cycles.' },
+    costGold: 1200,
+    costInk: 240,
+    rarity: 'legendary',
+    color: '#fde047',
+    value: 'L’Ascendant',
   },
 ];
 
@@ -765,12 +1327,12 @@ export const BUILDINGS: BuildingDef[] = [
       fr: 'Produit de l’Or passif et renforce vos armes en combat.',
       en: 'Generates passive Gold and empowers your weapon damage.',
     },
-    maxLevel: 5,
+    maxLevel: 10,
     baseCostGold: 80,
     baseCostInk: 10,
     goldPerHourPerLevel: 35,
     inkPerHourPerLevel: 0,
-    bonusDesc: { fr: '+4 dégâts / niv.', en: '+4 damage / lvl' },
+    bonusDesc: { fr: '+5 dégâts / niv.', en: '+5 damage / lvl' },
     color: '#f97316',
   },
   {
@@ -780,7 +1342,7 @@ export const BUILDINGS: BuildingDef[] = [
       fr: 'Distille des Éclats d’Encre et augmente vos gains d’XP.',
       en: 'Distills Ink Shards and boosts XP earned.',
     },
-    maxLevel: 5,
+    maxLevel: 10,
     baseCostGold: 95,
     baseCostInk: 12,
     goldPerHourPerLevel: 10,
@@ -795,12 +1357,12 @@ export const BUILDINGS: BuildingDef[] = [
       fr: 'Accélère la recharge des sorts et octroie du temps bonus.',
       en: 'Speeds up spell charging and grants bonus timer duration.',
     },
-    maxLevel: 5,
+    maxLevel: 10,
     baseCostGold: 110,
     baseCostInk: 15,
     goldPerHourPerLevel: 15,
     inkPerHourPerLevel: 5,
-    bonusDesc: { fr: '+0.25s chrono / niv.', en: '+0.25s timer / lvl' },
+    bonusDesc: { fr: '+0.22s chrono / niv.', en: '+0.22s timer / lvl' },
     color: '#22d3ee',
   },
 ];
@@ -839,6 +1401,46 @@ export const DAILY_MODIFIERS: DailyModifier[] = [
   },
 ];
 
+export const TOWER_MILESTONES: TowerMilestoneDef[] = [
+  { floor: 5, rewardGold: 180, rewardInk: 35, rewardXp: 220 },
+  { floor: 10, rewardGold: 360, rewardInk: 75, rewardXp: 460 },
+  { floor: 15, rewardGold: 620, rewardInk: 130, rewardXp: 780 },
+  { floor: 20, rewardGold: 950, rewardInk: 210, rewardXp: 1200, lootItemKey: 'weapon_frost' },
+  { floor: 30, rewardGold: 1500, rewardInk: 340, rewardXp: 2000, lootItemKey: 'title_spire_lord' },
+  { floor: 50, rewardGold: 2800, rewardInk: 650, rewardXp: 3800, lootItemKey: 'weapon_ascended' },
+];
+
+export function getEndlessFloorEnemy(floor: number): { enemyId: EnemyId; biomeId: BiomeId } {
+  const bossCycle: EnemyId[] = [
+    'stone_golem',
+    'number_lich',
+    'obsidian_dragon',
+    'frost_archon',
+    'ink_titan',
+  ];
+  const mobCycle: EnemyId[] = ['goblin', 'skeleton', 'wraith', 'ember_elemental'];
+  if (floor % 5 === 0) {
+    const bIdx = Math.floor(floor / 5 - 1) % bossCycle.length;
+    const enemyId = bossCycle[bIdx];
+    return { enemyId, biomeId: ENEMIES[enemyId].biome };
+  }
+  const enemyId = mobCycle[(floor - 1) % mobCycle.length];
+  const biomeId = BIOME_ORDER[Math.floor((floor - 1) / 4) % BIOME_ORDER.length];
+  return { enemyId, biomeId };
+}
+
+export function getWeaponUpgradeCost(currentLevel: number) {
+  const mult = Math.pow(1.55, currentLevel);
+  return {
+    gold: Math.round(90 * mult),
+    ink: Math.round(18 * mult),
+  };
+}
+
+export function getAscensionLevelRequirement(ascensionLevel: number): number {
+  return 15 + ascensionLevel * 5;
+}
+
 export function getDailyRunConfig(dateKey = getTodayDateKey()): DailyRunConfig {
   const rng = createSeededRng(`daily-run:${dateKey}`);
   const biomeId = pickSeeded(BIOME_ORDER, rng);
@@ -867,8 +1469,8 @@ export function getDailyRunConfig(dateKey = getTodayDateKey()): DailyRunConfig {
 
 export function getDailyQuests(dateKey = getTodayDateKey()): DailyQuestDef[] {
   const rng = createSeededRng(`daily-quests:${dateKey}`);
-  const wordsTarget = pickSeeded([35, 50, 65], rng);
-  const wpmTarget = pickSeeded([35, 45, 55, 65], rng);
+  const wordsTarget = pickSeeded([40, 60, 85], rng);
+  const wpmTarget = pickSeeded([40, 50, 60, 70], rng);
   return [
     {
       id: `dq_words_${dateKey}`,
@@ -879,9 +1481,9 @@ export function getDailyQuests(dateKey = getTodayDateKey()): DailyQuestDef[] {
         en: `Type ${wordsTarget} words today across any mode.`,
       },
       target: wordsTarget,
-      rewardXp: 90,
-      rewardGold: 80,
-      rewardInk: 18,
+      rewardXp: 110,
+      rewardGold: 100,
+      rewardInk: 22,
     },
     {
       id: `dq_wpm_${dateKey}`,
@@ -892,32 +1494,32 @@ export function getDailyQuests(dateKey = getTodayDateKey()): DailyQuestDef[] {
         en: `Reach ${wpmTarget} WPM in any battle or training session.`,
       },
       target: wpmTarget,
-      rewardXp: 110,
-      rewardGold: 95,
-      rewardInk: 22,
+      rewardXp: 130,
+      rewardGold: 120,
+      rewardInk: 28,
     },
     {
       id: `dq_combat_${dateKey}`,
       kind: 'combat',
       name: { fr: 'Rituel du Sanctuaire', en: 'Sanctuary Ritual' },
       desc: {
-        fr: 'Terminez un Donjon du Jour, une Expédition ou un Boss.',
-        en: 'Clear a Daily Run, Expedition, or Boss battle.',
+        fr: 'Terminez un Donjon du Jour, une Expédition, un Boss ou la Tour.',
+        en: 'Clear a Daily Run, Expedition, Boss, or Tower run.',
       },
       target: 1,
-      rewardXp: 140,
-      rewardGold: 120,
-      rewardInk: 30,
+      rewardXp: 165,
+      rewardGold: 150,
+      rewardInk: 38,
     },
   ];
 }
 
 export function getXpForNextLevel(level: number): number {
-  return level * 120;
+  return Math.round(level * 120 + Math.pow(level, 1.35) * 18);
 }
 
 export function getBuildingUpgradeCost(building: BuildingDef, currentLevel: number) {
-  const mult = Math.pow(1.65, currentLevel - 1);
+  const mult = Math.pow(1.55, currentLevel - 1);
   return {
     gold: Math.round(building.baseCostGold * mult),
     ink: Math.round(building.baseCostInk * mult),
@@ -934,10 +1536,14 @@ export function getWeaponColor(weaponKey: string): string {
       return '#f97316';
     case 'weapon_astral':
       return '#22d3ee';
+    case 'weapon_frost':
+      return '#7dd3fc';
     case 'weapon_gold':
       return '#fbbf24';
     case 'weapon_void':
       return '#e879f9';
+    case 'weapon_ascended':
+      return '#fde047';
     default:
       return '#cbd5e1';
   }
@@ -949,6 +1555,8 @@ export function getAuraColor(auraKey: string): string | null {
       return '#fb923c';
     case 'aura_emerald':
       return '#34d399';
+    case 'aura_frost':
+      return '#7dd3fc';
     case 'aura_stellar':
       return '#a855f7';
     case 'aura_lightning':
@@ -960,10 +1568,11 @@ export function getAuraColor(auraKey: string): string | null {
 
 export function getWeeklyWorldBoss(weekKey = getCurrentWeekKey()): WorldBossConfig {
   const rng = createSeededRng(`world-boss:${weekKey}`);
-  const bossPool: EnemyId[] = ['ink_titan', 'obsidian_dragon', 'stone_golem'];
-  const bossId = weekKey === getCurrentWeekKey() && bossPool.includes('ink_titan')
-    ? 'ink_titan'
-    : pickSeeded(bossPool, rng);
+  const bossPool: EnemyId[] = ['ink_titan', 'frost_archon', 'obsidian_dragon', 'stone_golem'];
+  const bossId =
+    weekKey === getCurrentWeekKey() && bossPool.includes('ink_titan')
+      ? 'ink_titan'
+      : pickSeeded(bossPool, rng);
   const modifiers = shuffleSeeded(DAILY_MODIFIERS, rng).slice(0, 1);
   return {
     weekKey,
@@ -1026,6 +1635,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     category: 'speed',
   },
   {
+    id: 'ach_wpm_100',
+    name: { fr: 'Éclair Absolu', en: 'Absolute Lightning' },
+    desc: { fr: 'Atteignez 100 WPM en record.', en: 'Reach a 100 WPM personal best.' },
+    rewardGold: 600,
+    rewardInk: 140,
+    rewardXp: 700,
+    target: 100,
+    color: '#fde047',
+    category: 'speed',
+  },
+  {
     id: 'ach_combo_20',
     name: { fr: 'Rythme Parfait', en: 'Flawless Rhythm' },
     desc: { fr: 'Atteignez un combo de 20 mots.', en: 'Reach a 20-word combo.' },
@@ -1045,6 +1665,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     rewardXp: 240,
     target: 500,
     color: '#a78bfa',
+    category: 'progression',
+  },
+  {
+    id: 'ach_words_2500',
+    name: { fr: 'Archiviste Légendaire', en: 'Legendary Archivist' },
+    desc: { fr: 'Tapez 2 500 mots au total.', en: 'Type 2,500 total words.' },
+    rewardGold: 550,
+    rewardInk: 120,
+    rewardXp: 650,
+    target: 2500,
+    color: '#c084fc',
     category: 'progression',
   },
   {
@@ -1070,14 +1701,36 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     category: 'combat',
   },
   {
+    id: 'ach_archon_slayer',
+    name: { fr: 'Briseur de Givre', en: 'Frostbreaker' },
+    desc: { fr: 'Vainquez l’Archonte de Givre.', en: 'Defeat the Frost Archon.' },
+    rewardGold: 480,
+    rewardInk: 105,
+    rewardXp: 560,
+    target: 1,
+    color: '#7dd3fc',
+    category: 'combat',
+  },
+  {
     id: 'ach_camp_architect',
     name: { fr: 'Bâtisseur du Sanctuaire', en: 'Sanctuary Architect' },
-    desc: { fr: 'Cumulez 6 niveaux de bâtiments au camp.', en: 'Reach 6 total camp building levels.' },
-    rewardGold: 180,
-    rewardInk: 35,
-    rewardXp: 210,
-    target: 6,
+    desc: { fr: 'Cumulez 10 niveaux de bâtiments au camp.', en: 'Reach 10 total camp building levels.' },
+    rewardGold: 260,
+    rewardInk: 55,
+    rewardXp: 300,
+    target: 10,
     color: '#f97316',
+    category: 'progression',
+  },
+  {
+    id: 'ach_camp_master',
+    name: { fr: 'Seigneur du Campement', en: 'Camp Overlord' },
+    desc: { fr: 'Cumulez 20 niveaux de bâtiments au camp.', en: 'Reach 20 total camp building levels.' },
+    rewardGold: 750,
+    rewardInk: 170,
+    rewardXp: 880,
+    target: 20,
+    color: '#fbbf24',
     category: 'progression',
   },
   {
@@ -1102,6 +1755,72 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     color: '#f472b6',
     category: 'combat',
   },
+  {
+    id: 'ach_tower_10',
+    name: { fr: 'Grimpeur de la Tour', en: 'Spire Climber' },
+    desc: { fr: 'Atteignez l’étage 10 de la Tour Infinie.', en: 'Reach Floor 10 in the Endless Spire.' },
+    rewardGold: 320,
+    rewardInk: 70,
+    rewardXp: 380,
+    target: 10,
+    color: '#38bdf8',
+    category: 'combat',
+  },
+  {
+    id: 'ach_tower_25',
+    name: { fr: 'Maître de la Tour', en: 'Spire Master' },
+    desc: { fr: 'Atteignez l’étage 25 de la Tour Infinie.', en: 'Reach Floor 25 in the Endless Spire.' },
+    rewardGold: 820,
+    rewardInk: 180,
+    rewardXp: 950,
+    target: 25,
+    color: '#e879f9',
+    category: 'combat',
+  },
+  {
+    id: 'ach_forge_5',
+    name: { fr: 'Lame Trempée', en: 'Tempered Blade' },
+    desc: { fr: 'Renforcez votre arme jusqu’à +5.', en: 'Upgrade your weapon to +5.' },
+    rewardGold: 300,
+    rewardInk: 60,
+    rewardXp: 340,
+    target: 5,
+    color: '#fb923c',
+    category: 'progression',
+  },
+  {
+    id: 'ach_mastery_3',
+    name: { fr: 'Conquérant Épique', en: 'Epic Conqueror' },
+    desc: { fr: 'Vainquez un Biome ou Boss en Tier 3 (Épique).', en: 'Clear any Biome or Boss on Tier 3 (Epic).' },
+    rewardGold: 420,
+    rewardInk: 95,
+    rewardXp: 500,
+    target: 3,
+    color: '#a78bfa',
+    category: 'combat',
+  },
+  {
+    id: 'ach_mastery_5',
+    name: { fr: 'Légende Vivante', en: 'Living Legend' },
+    desc: { fr: 'Vainquez un Biome ou Boss en Tier 5 (Légendaire).', en: 'Clear any Biome or Boss on Tier 5 (Legendary).' },
+    rewardGold: 1200,
+    rewardInk: 260,
+    rewardXp: 1400,
+    target: 5,
+    color: '#fbbf24',
+    category: 'combat',
+  },
+  {
+    id: 'ach_first_ascension',
+    name: { fr: 'Renaissance', en: 'First Ascension' },
+    desc: { fr: 'Effectuez votre première Ascension.', en: 'Perform your first Ascension.' },
+    rewardGold: 900,
+    rewardInk: 200,
+    rewardXp: 1000,
+    target: 1,
+    color: '#fde047',
+    category: 'progression',
+  },
 ];
 
 export const UI_TEXT: Record<
@@ -1109,6 +1828,7 @@ export const UI_TEXT: Record<
   {
     navSanctuary: string;
     navDaily: string;
+    navTower: string;
     navWorldBoss: string;
     navExpeditions: string;
     navBosses: string;
@@ -1135,6 +1855,7 @@ export const UI_TEXT: Record<
   fr: {
     navSanctuary: 'Sanctuaire',
     navDaily: 'Jour',
+    navTower: 'Tour',
     navWorldBoss: 'Titan',
     navExpeditions: 'Expéditions',
     navBosses: 'Boss',
@@ -1160,6 +1881,7 @@ export const UI_TEXT: Record<
   en: {
     navSanctuary: 'Sanctuary',
     navDaily: 'Daily',
+    navTower: 'Spire',
     navWorldBoss: 'Titan',
     navExpeditions: 'Expeditions',
     navBosses: 'Bosses',

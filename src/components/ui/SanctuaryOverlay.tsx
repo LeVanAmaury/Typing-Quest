@@ -8,6 +8,7 @@ import {
   Flame,
   Hammer,
   Keyboard,
+  Layers,
   ScrollText,
   Skull,
   Sparkles,
@@ -115,6 +116,26 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
                 <span className="rounded-lg bg-slate-950/20 px-2.5 py-1 text-xs font-bold">
                   {lang === 'fr' ? 'Lancer' : 'Play'}
                 </span>
+              </button>
+
+              <button
+                onClick={() => onNavigate('tower')}
+                className="flex w-full items-center justify-between rounded-xl border border-cyan-400/40 bg-cyan-950/60 px-4 py-2.5 text-left text-cyan-200 transition hover:bg-cyan-900/60"
+              >
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-cyan-300" />
+                  <div>
+                    <div className="text-xs font-bold text-white">
+                      {lang === 'fr' ? 'Tour Infinie (Endgame)' : 'Endless Spire (Endgame)'}
+                    </div>
+                    <div className="text-[10px] text-cyan-300/90">
+                      {lang === 'fr'
+                        ? `Record : Étage ${profile.best_tower_floor} • Reliques cumulables`
+                        : `Best: Floor ${profile.best_tower_floor} • Stackable relics`}
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[11px] font-bold text-cyan-300">→</span>
               </button>
 
               <button
@@ -257,21 +278,21 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
             {
               view: 'expeditions' as ViewId,
               title: lang === 'fr' ? 'Expéditions' : 'Expeditions',
-              sub: lang === 'fr' ? '4 biomes • Reliques' : '4 biomes • Relics',
+              sub: lang === 'fr' ? '6 biomes • 5 Tiers' : '6 biomes • 5 Tiers',
               icon: Compass,
               color: 'text-emerald-300',
             },
             {
               view: 'bosses' as ViewId,
               title: lang === 'fr' ? 'Antre des Boss' : 'Boss Lair',
-              sub: lang === 'fr' ? '3 Boss 3D' : '3 3D Bosses',
+              sub: lang === 'fr' ? '5 Boss 3D • T1–T5' : '5 3D Bosses • T1–T5',
               icon: Skull,
               color: 'text-rose-300',
             },
             {
               view: 'quests' as ViewId,
               title: lang === 'fr' ? 'Quêtes' : 'Quests',
-              sub: lang === 'fr' ? 'Jour & Histoire' : 'Daily & Story',
+              sub: lang === 'fr' ? '3 Chapitres • 18 quêtes' : '3 Chapters • 18 quests',
               icon: ScrollText,
               color: 'text-amber-300',
             },

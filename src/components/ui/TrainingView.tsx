@@ -208,7 +208,7 @@ export function TrainingView() {
           </div>
 
           <div className="flex rounded-xl bg-slate-900/90 p-1 text-xs">
-            {(['simple', 'punctuation', 'numbers', 'code', 'quotes'] as WordPool[]).map((p) => (
+            {(['simple', 'punctuation', 'numbers', 'code', 'quotes', 'long_words'] as WordPool[]).map((p) => (
               <button
                 key={p}
                 onClick={() => {
@@ -219,7 +219,15 @@ export function TrainingView() {
                   pool === p ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {p === 'quotes' ? (lang === 'fr' ? 'phrases' : 'quotes') : p}
+                {p === 'quotes'
+                  ? lang === 'fr'
+                    ? 'phrases'
+                    : 'quotes'
+                  : p === 'long_words'
+                  ? lang === 'fr'
+                    ? 'longs'
+                    : 'long'
+                  : p}
               </button>
             ))}
           </div>
