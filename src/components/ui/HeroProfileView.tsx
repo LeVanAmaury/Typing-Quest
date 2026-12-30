@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -21,6 +21,7 @@ import {
   BIOMES,
   CLASSES,
   ENEMIES,
+  PRESTIGE_PERKS,
   RELIC_KEYS,
   RELIC_SETS,
   RELICS,
@@ -79,7 +80,7 @@ const HeroPortrait3D = memo(function HeroPortrait3D({
   );
 });
 
-export function HeroProfileView() {
+export function HeroProfileView({ initialTab }: { initialTab?: SheetTab } = {}) {
   const {
     profile,
     inventory,
@@ -95,7 +96,11 @@ export function HeroProfileView() {
     getAchievementProgress,
   } = useGameStore();
   const lang = profile.preferred_lang;
-  const [sheetTab, setSheetTab] = useState<SheetTab>('stats');
+  const [sheetTab, setSheetTab] = useState<SheetTab>(initialTab ?? 'stats');
+
+  useEffect(() => {
+    if (initialTab) setSheetTab(initialTab);
+  }, [initialTab]);
   const [gearCategory, setGearCategory] = useState<ItemCategory>('weapon');
   const [codexTab, setCodexTab] = useState<'achievements' | 'bestiary' | 'relics'>('achievements');
   const [confirmAscend, setConfirmAscend] = useState(false);
@@ -632,6 +637,54 @@ export function HeroProfileView() {
                     </button>
                   </div>
                 )}
+              </div>
+
+              {/* Prestige Perks Roadmap */}
+              <div className="space-y-2.5">
+                <div className="text-[10px] font-bold tracking-[0.2em] text-[#d9a441] uppercase">
+                  {lang === 'fr' ? 'Paliers de Prestige' : 'Prestige Milestones'}
+                </div>
+                {PRESTIGE_PERKS.map((perk) => {
+                  const unlocked = profile.ascension_level >= perk.rank;
+                  return (
+                    <div
+                      key={perk.rank}
+                      className={`rpg-card p-4 ${
+                        unlocked ? 'border-[#3fa37a]/55 bg-[#13221c]/60' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="font-fantasy text-sm font-bold"
+                          style={{ color: unlocked ? '#79d4ac' : perk.color }}
+                        >
+                          {perk.title[lang]}
+                        </span>
+                        {unlocked ? (
+                          <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#3fa37a]/45 bg-[#3fa37a]/15 px-2 py-0.5 text-[10px] font-bold text-[#79d4ac]">
+                            <Check className="h-3 w-3" />
+                            {lang === 'fr' ? 'Actif' : 'Active'}
+                          </span>
+                        ) : (
+                          <span className="rounded-[3px] border border-[#ebe2d0]/12 bg-[#121017] px-2 py-0.5 font-mono-game text-[10px] text-[#9d95a8]">
+                            {lang === 'fr' ? `Niv. ${perk.reqLevel}` : `Lvl ${perk.reqLevel}`}
+                          </span>
+                        )}
+                      </div>
+                      <ul className="mt-2.5 space-y-1.5 text-[11px] text-[#efe9dc]/85">
+                        {perk.unlocks[lang].map((line, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <Star
+                              className="mt-0.5 h-3 w-3 shrink-0"
+                              style={{ color: unlocked ? '#79d4ac' : perk.color }}
+                            />
+                            <span>{line}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

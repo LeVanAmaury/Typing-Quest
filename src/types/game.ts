@@ -286,6 +286,7 @@ export interface ActiveCombatConfig {
   weekKey?: string;
   isEndless?: boolean;
   startFloor?: number;
+  isTutorial?: boolean;
 }
 
 export interface RunSummary {
@@ -617,4 +618,53 @@ export interface CoopResultSummary {
   leveledUp: boolean;
   newLevel: number;
   lootItemKey?: string | null;
+}
+
+export type MainQuestActionTarget =
+  | 'tutorial'
+  | 'expeditions'
+  | 'hero'
+  | 'bosses'
+  | 'coop'
+  | 'world_boss'
+  | 'ascension'
+  | 'tower';
+
+export interface MainQuestStepDef {
+  id: string;
+  order: number;
+  title: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  unlockLabel: Record<Lang, string>;
+  target: number;
+  rewardGold: number;
+  rewardInk: number;
+  rewardXp: number;
+  actionTarget: MainQuestActionTarget;
+  actionLabel: Record<Lang, string>;
+}
+
+export interface PrestigePerkDef {
+  rank: number;
+  reqLevel: number;
+  title: Record<Lang, string>;
+  unlocks: Record<Lang, string[]>;
+  color: string;
+}
+
+export interface ProgressionUnlocks {
+  tutorialDone: boolean;
+  expeditions: boolean;
+  bosses: boolean;
+  daily: boolean;
+  pvp: boolean;
+  leaderboard: boolean;
+  coop: boolean;
+  worldBoss: boolean;
+  tower: boolean;
+  masteryHighTiers: boolean;
+  coopMythic: boolean;
+  unlockedBosses: Record<EnemyId, boolean>;
+  clearedBiomesCount: number;
+  bossesDefeatedCount: number;
 }

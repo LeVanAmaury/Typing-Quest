@@ -15,15 +15,21 @@ import type {
   HeroClass,
   ItemCategory,
   Lang,
+  MainQuestStepDef,
   MasteryTierDef,
+  PrestigePerkDef,
+  Profile,
+  ProgressionUnlocks,
   PvpBotDifficulty,
   QuestDef,
   RelicDef,
   RelicEffectKey,
   RelicSetDef,
   RelicSetId,
+  RunHistoryEntry,
   ShopItemDef,
   TowerMilestoneDef,
+  UserProgressRow,
   WorldBossConfig,
 } from '../types/game';
 import {
@@ -2575,5 +2581,337 @@ export function getCoopClassKit(heroClass: HeroClass): {
       fr: '+30% dégâts pour toute l’escouade (8s).',
       en: '+30% damage for the whole squad (8s).',
     },
+  };
+}
+
+export const BOSS_UNLOCK_BIOMES: Record<EnemyId, BiomeId[]> = {
+  goblin: [],
+  skeleton: [],
+  wraith: [],
+  ember_elemental: [],
+  stone_golem: ['forest', 'cavern'],
+  number_lich: ['volcano'],
+  obsidian_dragon: ['code_sanctuary'],
+  frost_archon: ['glacier'],
+  ink_titan: ['citadel'],
+};
+
+export const PRESTIGE_PERKS: PrestigePerkDef[] = [
+  {
+    rank: 1,
+    reqLevel: 15,
+    title: { fr: 'Prestige ★1 · L’Éveil Éternel', en: 'Prestige ★1 · Eternal Awakening' },
+    color: '#f0c869',
+    unlocks: {
+      fr: [
+        'Débloque la Tour Infinie (endgame sans limite + paliers jusqu’à l’étage 50)',
+        'Débloque les Tiers Maîtrise T4 (Mythique) & T5 (Légendaire)',
+        'Débloque la difficulté Mythique en Raid Co-op (95% drop cosmétique)',
+        'Titre exclusif L’Ascendant + Relique de départ + Bonus +20% DMG / +25% XP / +15% Or',
+      ],
+      en: [
+        'Unlocks the Endless Spire (infinite endgame + milestones up to floor 50)',
+        'Unlocks Mastery Tiers T4 (Mythic) & T5 (Legendary)',
+        'Unlocks Mythic difficulty in Co-op Raids (95% cosmetic drop)',
+        'Exclusive title The Ascended + Starting Relic + +20% DMG / +25% XP / +15% Gold',
+      ],
+    },
+  },
+  {
+    rank: 2,
+    reqLevel: 20,
+    title: { fr: 'Prestige ★2 · Sceau du Collectionneur', en: 'Prestige ★2 · Collector’s Seal' },
+    color: '#b197fc',
+    unlocks: {
+      fr: [
+        '+20% de chance de drop cosmétique dans tous les modes',
+        'Bonus permanents portés à +40% DMG / +50% XP / +30% Or',
+        '+6 points de compétence dès le Niveau 1 après Ascension',
+      ],
+      en: [
+        '+20% cosmetic drop chance across all game modes',
+        'Permanent bonuses raised to +40% DMG / +50% XP / +30% Gold',
+        '+6 skill points right at Level 1 after Ascending',
+      ],
+    },
+  },
+  {
+    rank: 3,
+    reqLevel: 25,
+    title: { fr: 'Prestige ★3 · Maître Transcendant', en: 'Prestige ★3 · Transcendent Master' },
+    color: '#5bc496',
+    unlocks: {
+      fr: [
+        '+15% de chance de coup critique de base en combat',
+        'Bonus permanents portés à +60% DMG / +75% XP / +45% Or',
+        'Insigne Prestige ★3 affiché au Panthéon mondial',
+      ],
+      en: [
+        '+15% base critical hit chance in combat',
+        'Permanent bonuses raised to +60% DMG / +75% XP / +45% Gold',
+        'Prestige ★3 badge displayed on the global Pantheon',
+      ],
+    },
+  },
+];
+
+export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
+  {
+    id: 'mq_step_1',
+    order: 1,
+    title: { fr: 'Éveil du Scribe', en: 'Scribe’s Awakening' },
+    desc: {
+      fr: 'Terminez le combat d’initiation (ou gagnez 1 combat).',
+      en: 'Complete the initiation trial (or win 1 battle).',
+    },
+    unlockLabel: {
+      fr: 'Débloque les Expéditions',
+      en: 'Unlocks Expeditions',
+    },
+    target: 1,
+    rewardGold: 100,
+    rewardInk: 25,
+    rewardXp: 120,
+    actionTarget: 'tutorial',
+    actionLabel: { fr: 'Lancer l’initiation', en: 'Start Trial' },
+  },
+  {
+    id: 'mq_step_2',
+    order: 2,
+    title: { fr: 'Première Expédition', en: 'First Expedition' },
+    desc: {
+      fr: 'Terminez l’expédition Forêt des Runes.',
+      en: 'Clear the Rune Forest expedition.',
+    },
+    unlockLabel: {
+      fr: 'Débloque l’Antre des Boss (Golem) & le Donjon du Jour',
+      en: 'Unlocks Boss Lair (Golem) & Daily Run',
+    },
+    target: 1,
+    rewardGold: 150,
+    rewardInk: 35,
+    rewardXp: 180,
+    actionTarget: 'expeditions',
+    actionLabel: { fr: 'Expéditions', en: 'Expeditions' },
+  },
+  {
+    id: 'mq_step_3',
+    order: 3,
+    title: { fr: 'Forger sa Puissance', en: 'Forge Your Power' },
+    desc: {
+      fr: 'Investissez 1 point de compétence ou améliorez un bâtiment du Campement.',
+      en: 'Spend 1 skill point or upgrade a Camp building.',
+    },
+    unlockLabel: {
+      fr: 'Renforce votre Héros et vos dégâts de base',
+      en: 'Boosts your Hero and base damage',
+    },
+    target: 1,
+    rewardGold: 140,
+    rewardInk: 30,
+    rewardXp: 160,
+    actionTarget: 'hero',
+    actionLabel: { fr: 'Feuille de Héros', en: 'Hero Sheet' },
+  },
+  {
+    id: 'mq_step_4',
+    order: 4,
+    title: { fr: 'Briseur de Pierre', en: 'Stone Breaker' },
+    desc: {
+      fr: 'Terrassez le Golem de Pierre dans l’Antre des Boss.',
+      en: 'Defeat the Stone Golem in the Boss Lair.',
+    },
+    unlockLabel: {
+      fr: 'Débloque les Duels 1v1 & le Panthéon',
+      en: 'Unlocks 1v1 Duels & the Pantheon',
+    },
+    target: 1,
+    rewardGold: 220,
+    rewardInk: 50,
+    rewardXp: 260,
+    actionTarget: 'bosses',
+    actionLabel: { fr: 'Antre des Boss', en: 'Boss Lair' },
+  },
+  {
+    id: 'mq_step_5',
+    order: 5,
+    title: { fr: 'Conquérant des Biomes', en: 'Biome Conqueror' },
+    desc: {
+      fr: 'Terminez 2 biomes d’expédition distincts (ex. Forêt + Cavernes).',
+      en: 'Clear 2 distinct expedition biomes (e.g. Forest + Caverns).',
+    },
+    unlockLabel: {
+      fr: 'Débloque les Raids Co-op (2–4 joueurs)',
+      en: 'Unlocks Co-op Raids (2–4 players)',
+    },
+    target: 2,
+    rewardGold: 320,
+    rewardInk: 75,
+    rewardXp: 380,
+    actionTarget: 'expeditions',
+    actionLabel: { fr: 'Expéditions', en: 'Expeditions' },
+  },
+  {
+    id: 'mq_step_6',
+    order: 6,
+    title: { fr: 'Chasseur de Souverains', en: 'Sovereign Hunter' },
+    desc: {
+      fr: 'Vainquez 2 Boss distincts.',
+      en: 'Defeat 2 distinct Bosses.',
+    },
+    unlockLabel: {
+      fr: 'Débloque le Titan Mondial Hebdomadaire',
+      en: 'Unlocks Weekly World Titan',
+    },
+    target: 2,
+    rewardGold: 420,
+    rewardInk: 100,
+    rewardXp: 520,
+    actionTarget: 'bosses',
+    actionLabel: { fr: 'Antre des Boss', en: 'Boss Lair' },
+  },
+  {
+    id: 'mq_step_7',
+    order: 7,
+    title: { fr: 'Maître des Terres', en: 'Master of the Realms' },
+    desc: {
+      fr: 'Terminez 4 biomes distincts ou atteignez le Niveau 10.',
+      en: 'Clear 4 distinct biomes or reach Level 10.',
+    },
+    unlockLabel: {
+      fr: 'Prépare l’assaut final vers le 1er Prestige',
+      en: 'Prepares your final push to Prestige ★1',
+    },
+    target: 1,
+    rewardGold: 550,
+    rewardInk: 130,
+    rewardXp: 680,
+    actionTarget: 'expeditions',
+    actionLabel: { fr: 'Expéditions', en: 'Expeditions' },
+  },
+  {
+    id: 'mq_step_8',
+    order: 8,
+    title: { fr: 'Premier Prestige (Ascension ★1)', en: 'First Prestige (Ascension ★1)' },
+    desc: {
+      fr: 'Atteignez le Niveau 15 et effectuez votre 1ère Ascension.',
+      en: 'Reach Level 15 and perform your 1st Ascension.',
+    },
+    unlockLabel: {
+      fr: 'Débloque la Tour Infinie, Tiers T4–T5 & Raid Mythique !',
+      en: 'Unlocks Endless Spire, Tiers T4–T5 & Mythic Raid!',
+    },
+    target: 1,
+    rewardGold: 900,
+    rewardInk: 220,
+    rewardXp: 1000,
+    actionTarget: 'ascension',
+    actionLabel: { fr: 'Voir l’Ascension', en: 'View Ascension' },
+  },
+  {
+    id: 'mq_step_9',
+    order: 9,
+    title: { fr: 'Ascension de la Tour', en: 'Climb the Spire' },
+    desc: {
+      fr: 'Atteignez l’Étage 10 de la Tour Infinie.',
+      en: 'Reach Floor 10 of the Endless Spire.',
+    },
+    unlockLabel: {
+      fr: 'Maîtrise de l’Endgame post-Prestige',
+      en: 'Post-Prestige Endgame mastery',
+    },
+    target: 10,
+    rewardGold: 1200,
+    rewardInk: 300,
+    rewardXp: 1400,
+    actionTarget: 'tower',
+    actionLabel: { fr: 'Tour Infinie', en: 'Endless Spire' },
+  },
+  {
+    id: 'mq_step_10',
+    order: 10,
+    title: { fr: 'Transcendance (Prestige ★2)', en: 'Transcendence (Prestige ★2)' },
+    desc: {
+      fr: 'Effectuez votre 2ème Ascension (★2).',
+      en: 'Perform your 2nd Ascension (★2).',
+    },
+    unlockLabel: {
+      fr: 'Active +20% de chance de drop cosmétique permanent',
+      en: 'Activates permanent +20% cosmetic drop chance',
+    },
+    target: 2,
+    rewardGold: 2000,
+    rewardInk: 500,
+    rewardXp: 2400,
+    actionTarget: 'ascension',
+    actionLabel: { fr: 'Voir l’Ascension', en: 'View Ascension' },
+  },
+];
+
+export function getProgressionUnlocks(params: {
+  profile: Profile;
+  progress: UserProgressRow[];
+  runHistory: RunHistoryEntry[];
+  myWorldBossDamage: number;
+}): ProgressionUnlocks {
+  const { profile, progress, myWorldBossDamage } = params;
+  const hasSysTutorial = progress.some(
+    (p) => p.progress_type === 'achievement' && p.target_key === 'sys_tutorial_done'
+  );
+  const tutorialDone =
+    hasSysTutorial ||
+    profile.total_words_typed > 0 ||
+    profile.level > 1 ||
+    profile.ascension_level > 0;
+
+  const clearedBiomesCount = BIOME_ORDER.filter(
+    (b) => (profile.mastery_map[`biome_${b}`] ?? 0) >= 1
+  ).length;
+
+  const bossesDefeatedCount = BOSS_LIST.filter(
+    (b) =>
+      (profile.mastery_map[`boss_${b}`] ?? 0) >= 1 ||
+      progress.some((p) => p.progress_type === 'boss' && p.target_key === b) ||
+      (profile.enemy_kills[b] ?? 0) > 0
+  ).length;
+
+  const unlockedBosses = {} as Record<EnemyId, boolean>;
+  for (const eid of ALL_ENEMY_IDS) {
+    if (!ENEMIES[eid].isBoss) {
+      unlockedBosses[eid] = true;
+      continue;
+    }
+    const reqBiomes = BOSS_UNLOCK_BIOMES[eid] ?? [];
+    const biomeCleared = reqBiomes.some((b) => (profile.mastery_map[`biome_${b}`] ?? 0) >= 1);
+    const veteranCleared =
+      (profile.mastery_map[`boss_${eid}`] ?? 0) >= 1 ||
+      progress.some((p) => p.progress_type === 'boss' && p.target_key === eid) ||
+      profile.ascension_level >= 1;
+    unlockedBosses[eid] = biomeCleared || veteranCleared;
+  }
+
+  return {
+    tutorialDone,
+    expeditions: true,
+    bosses: clearedBiomesCount >= 1 || bossesDefeatedCount >= 1 || profile.ascension_level >= 1,
+    daily: clearedBiomesCount >= 1 || profile.streak_days > 0 || profile.ascension_level >= 1,
+    pvp:
+      bossesDefeatedCount >= 1 ||
+      profile.level >= 4 ||
+      profile.ascension_level >= 1 ||
+      profile.pvp_wins + profile.pvp_losses > 0,
+    leaderboard: bossesDefeatedCount >= 1 || profile.level >= 4 || profile.ascension_level >= 1,
+    coop: clearedBiomesCount >= 2 || profile.level >= 6 || profile.ascension_level >= 1,
+    worldBoss:
+      bossesDefeatedCount >= 2 ||
+      profile.level >= 8 ||
+      profile.ascension_level >= 1 ||
+      myWorldBossDamage > 0,
+    tower: profile.ascension_level >= 1 || profile.best_tower_floor >= 5,
+    masteryHighTiers: profile.ascension_level >= 1,
+    coopMythic: profile.ascension_level >= 1,
+    unlockedBosses,
+    clearedBiomesCount,
+    bossesDefeatedCount,
   };
 }

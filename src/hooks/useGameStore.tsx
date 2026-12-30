@@ -17,6 +17,7 @@ import {
   COOP_DIFFICULTIES,
   DAILY_CHECKIN_REWARDS,
   DROP_POOL_COSMETICS,
+  MAIN_QUEST_STEPS,
   RELIC_KEYS,
   RELICS,
   SHOP_ITEMS,
@@ -28,6 +29,7 @@ import {
   getDailyQuests,
   getDiscoveredRelicCount,
   getOwnedCosmeticCount,
+  getProgressionUnlocks,
   getShopItem,
   getWeaponUpgradeCost,
   getWeeklyWorldBoss,
@@ -49,7 +51,9 @@ import type {
   GlobalLeaderboardRow,
   HeroClass,
   Lang,
+  MainQuestStepDef,
   Profile,
+  ProgressionUnlocks,
   PvpMatchRecord,
   PvpResultSummary,
   RelicEffectKey,
@@ -322,6 +326,13 @@ interface GameStoreValue {
   getMasteryCleared: (key: string) => number;
   getEnemyKills: (enemyId: EnemyId) => number;
   getAchievementProgress: (achievementId: string) => number;
+  unlocks: ProgressionUnlocks;
+  completeTutorial: () => Promise<void>;
+  currentMainQuestStep: MainQuestStepDef | null;
+  canClaimMainQuest: boolean;
+  isMainQuestClaimed: (stepId: string) => boolean;
+  getMainQuestProgress: (stepId: string) => number;
+  claimMainQuestStep: (stepId: string) => Promise<boolean>;
 }
 
 const GameStoreContext = createContext<GameStoreValue | null>(null);
@@ -772,7 +783,11 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       const claimedAchievements =
         overrides?.claimedAchievements ??
         progress.filter(
-          (p) => p.progress_type === 'achievement' && !p.target_key.startsWith('tower_ms_')
+          (p) =>
+            p.progress_type === 'achievement' &&
+            !p.target_key.startsWith('tower_ms_') &&
+            !p.target_key.startsWith('sys_') &&
+            !p.target_key.startsWith('mq_')
         ).length;
       return computeCollectionScore({
         discoveredRelics: overrides?.discoveredRelics ?? profile.discovered_relics,
@@ -1289,11 +1304,12 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         payload.mode !== 'training' &&
         (payload.victory || (payload.mode === 'endless' && (payload.highestFloor ?? 0) >= 3))
       ) {
+        const prestigeDropBonus = profile.ascension_level >= 2 ? 0.2 : 0;
         let pickedKey: string | null = null;
         if (payload.mode === 'dungeon') {
           const tier = payload.masteryTier ?? 1;
           const biomeId = payload.biomeOrTarget as BiomeId;
-          const chance = Math.min(0.9, 0.5 + (tier - 1) * 0.1);
+          const chance = Math.min(0.98, 0.5 + (tier - 1) * 0.1 + prestigeDropBonus);
           const preferred = [
             ...(BIOME_SIGNATURE_DROPS[biomeId] ?? []),
             ...(tier >= 3 ? ['aura_stellar', 'aura_lightning'] : []),
@@ -1302,7 +1318,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         } else if (payload.mode === 'boss') {
           const tier = payload.masteryTier ?? 1;
           const bossId = payload.bossId as EnemyId | undefined;
-          const chance = Math.min(0.95, 0.55 + (tier - 1) * 0.1);
+          const chance = Math.min(0.98, 0.55 + (tier - 1) * 0.1 + prestigeDropBonus);
           const preferred = [
             ...(bossId ? BOSS_SIGNATURE_DROPS[bossId] ?? [] : []),
             ...(tier >= 3 ? ['aura_stellar'] : []),
@@ -1315,10 +1331,10 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
             'aura_flame',
             'aura_emerald',
           ];
-          pickedKey = rollCosmeticDrop(nextInv, preferred, 0.5);
+          pickedKey = rollCosmeticDrop(nextInv, preferred, Math.min(0.98, 0.5 + prestigeDropBonus));
         } else if (payload.mode === 'endless') {
           const floor = payload.highestFloor ?? 0;
-          const chance = Math.min(0.85, 0.3 + floor * 0.04);
+          const chance = Math.min(0.98, Math.min(0.85, 0.3 + floor * 0.04) + prestigeDropBonus);
           const preferred = [
             ...(floor >= 15 ? ['title_spire_lord'] : []),
             'aura_stellar',
@@ -1652,6 +1668,124 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
   const canClaimWorldBossBounty =
     isWorldBossDefeated && myWorldBossDamage > 0 && !isWorldBossBountyClaimed;
 
+  const unlocks = useMemo(
+    () =>
+      getProgressionUnlocks({
+        profile,
+        progress,
+        runHistory,
+        myWorldBossDamage,
+      }),
+    [myWorldBossDamage, profile, progress, runHistory]
+  );
+
+  const completeTutorial = useCallback(async () => {
+    await addProgress('achievement', 'sys_tutorial_done', profile.best_wpm, getTodayDateKey());
+  }, [addProgress, profile.best_wpm]);
+
+  const isMainQuestClaimed = useCallback(
+    (stepId: string) =>
+      progress.some((p) => p.progress_type === 'achievement' && p.target_key === stepId),
+    [progress]
+  );
+
+  const getMainQuestProgress = useCallback(
+    (stepId: string): number => {
+      switch (stepId) {
+        case 'mq_step_1':
+          return unlocks.tutorialDone || runHistory.some((r) => r.victory) ? 1 : 0;
+        case 'mq_step_2':
+          return (profile.mastery_map['biome_forest'] ?? 0) >= 1 ||
+            unlocks.clearedBiomesCount >= 1
+            ? 1
+            : 0;
+        case 'mq_step_3':
+          return profile.stat_precision +
+            profile.stat_speed +
+            profile.stat_endurance +
+            profile.stat_focus >=
+            1 ||
+            profile.camp_forge_level + profile.camp_library_level + profile.camp_tower_level > 3
+            ? 1
+            : 0;
+        case 'mq_step_4':
+          return unlocks.bossesDefeatedCount >= 1 ? 1 : 0;
+        case 'mq_step_5':
+          return unlocks.clearedBiomesCount;
+        case 'mq_step_6':
+          return unlocks.bossesDefeatedCount;
+        case 'mq_step_7':
+          return unlocks.clearedBiomesCount >= 4 ||
+            profile.level >= 10 ||
+            profile.ascension_level >= 1
+            ? 1
+            : 0;
+        case 'mq_step_8':
+          return profile.ascension_level;
+        case 'mq_step_9':
+          return profile.best_tower_floor;
+        case 'mq_step_10':
+          return profile.ascension_level;
+        default:
+          return 0;
+      }
+    },
+    [profile, runHistory, unlocks]
+  );
+
+  const currentMainQuestStep = useMemo(
+    () => MAIN_QUEST_STEPS.find((s) => !isMainQuestClaimed(s.id)) ?? null,
+    [isMainQuestClaimed]
+  );
+
+  const canClaimMainQuest = useMemo(
+    () =>
+      Boolean(
+        currentMainQuestStep &&
+          getMainQuestProgress(currentMainQuestStep.id) >= currentMainQuestStep.target
+      ),
+    [currentMainQuestStep, getMainQuestProgress]
+  );
+
+  const claimMainQuestStep = useCallback(
+    async (stepId: string) => {
+      const step = MAIN_QUEST_STEPS.find((s) => s.id === stepId);
+      if (!step || isMainQuestClaimed(stepId)) return false;
+      if (getMainQuestProgress(stepId) < step.target) return false;
+
+      const today = getTodayDateKey();
+      let nextXp = profile.xp + step.rewardXp;
+      let nextLevel = profile.level;
+      let nextPoints = profile.skill_points;
+      while (nextXp >= getXpForNextLevel(nextLevel)) {
+        nextXp -= getXpForNextLevel(nextLevel);
+        nextLevel += 1;
+        nextPoints += 1;
+      }
+      await addProgress('achievement', stepId, profile.best_wpm, today);
+      await persistProfilePatch({
+        xp: nextXp,
+        level: nextLevel,
+        skill_points: nextPoints,
+        gold: profile.gold + step.rewardGold,
+        ink_shards: profile.ink_shards + step.rewardInk,
+      });
+      soundEngine.playLevelUp();
+      showToast(
+        `${step.title[profile.preferred_lang]} : +${step.rewardGold} Or • +${step.rewardInk} Encre • ${step.unlockLabel[profile.preferred_lang]}`
+      );
+      return true;
+    },
+    [
+      addProgress,
+      getMainQuestProgress,
+      isMainQuestClaimed,
+      persistProfilePatch,
+      profile,
+      showToast,
+    ]
+  );
+
   const recordPvpResult = useCallback(
     async (payload: RecordPvpResultPayload): Promise<PvpResultSummary> => {
       const safeMyWpm = Math.max(0, Math.min(240, Math.round(payload.myWpm)));
@@ -1710,7 +1844,12 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           'aura_lightning',
           ...(BIOME_SIGNATURE_DROPS[payload.biome] ?? []),
         ];
-        const dropped = rollCosmeticDrop(nextInv, preferred, 0.45);
+        const prestigeDropBonus = profile.ascension_level >= 2 ? 0.2 : 0;
+        const dropped = rollCosmeticDrop(
+          nextInv,
+          preferred,
+          Math.min(0.98, 0.45 + prestigeDropBonus)
+        );
         if (dropped) {
           await addInventoryItem(dropped);
           nextInv = Array.from(new Set([...nextInv, dropped]));
@@ -1843,8 +1982,12 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       let lootItemKey: string | null = null;
       let nextInv = inventory;
       if (payload.victory) {
-        const dropChance =
-          payload.difficulty === 'mythic' ? 0.95 : payload.difficulty === 'heroic' ? 0.75 : 0.55;
+        const prestigeDropBonus = profile.ascension_level >= 2 ? 0.2 : 0;
+        const dropChance = Math.min(
+          0.98,
+          (payload.difficulty === 'mythic' ? 0.95 : payload.difficulty === 'heroic' ? 0.75 : 0.55) +
+            prestigeDropBonus
+        );
         const preferred = [
           ...(BOSS_SIGNATURE_DROPS[payload.bossId] ?? []),
           'aura_lightning',
@@ -2105,7 +2248,11 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       }
       const nextClaimedCount =
         progress.filter(
-          (p) => p.progress_type === 'achievement' && !p.target_key.startsWith('tower_ms_')
+          (p) =>
+            p.progress_type === 'achievement' &&
+            !p.target_key.startsWith('tower_ms_') &&
+            !p.target_key.startsWith('sys_') &&
+            !p.target_key.startsWith('mq_')
         ).length + 1;
       const nextScore = calcCollectionScore({
         claimedAchievements: nextClaimedCount,
@@ -2274,6 +2421,13 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     getMasteryCleared,
     getEnemyKills,
     getAchievementProgress,
+    unlocks,
+    completeTutorial,
+    currentMainQuestStep,
+    canClaimMainQuest,
+    isMainQuestClaimed,
+    getMainQuestProgress,
+    claimMainQuestStep,
   };
 
   return <GameStoreContext.Provider value={value}>{children}</GameStoreContext.Provider>;

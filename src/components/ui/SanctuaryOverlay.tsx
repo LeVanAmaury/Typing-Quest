@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUpCircle,
   BookOpen,
   Calendar,
@@ -10,7 +11,9 @@ import {
   Flame,
   Gift,
   Hammer,
+  HelpCircle,
   Layers,
+  ScrollText,
   Sparkles,
   Swords,
   TowerControl,
@@ -21,22 +24,38 @@ import {
 import {
   DAILY_CHECKIN_REWARDS,
   BUILDINGS,
+  MAIN_QUEST_STEPS,
   RELICS,
   getBuildingUpgradeCost,
   getDailyRunConfig,
 } from '../../data/gameData';
 import { useGameStore } from '../../hooks/useGameStore';
-import type { BuildingId, RelicEffectKey, ViewId } from '../../types/game';
+import type { BuildingId, MainQuestActionTarget, RelicEffectKey, ViewId } from '../../types/game';
 import { SanctuaryScene } from '../three/SanctuaryScene';
+import { SegmentedBar } from './RpgPrimitives';
 
 interface SanctuaryOverlayProps {
   onNavigate: (view: ViewId) => void;
   onStartDaily: () => void;
+  onStartTutorial: () => void;
+  onOpenGuide: () => void;
+  onMainQuestAction: (target: MainQuestActionTarget) => void;
 }
 
-export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayProps) {
+export function SanctuaryOverlay({
+  onNavigate,
+  onStartDaily,
+  onStartTutorial,
+  onOpenGuide,
+  onMainQuestAction,
+}: SanctuaryOverlayProps) {
   const {
     profile,
+    unlocks,
+    currentMainQuestStep,
+    canClaimMainQuest,
+    getMainQuestProgress,
+    claimMainQuestStep,
     campPending,
     canClaimDailyCheckin,
     claimCampResources,
@@ -102,8 +121,8 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(13,12,16,0.72)_100%)]" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0d0c10]/90 via-[#0d0c10]/40 to-transparent" />
 
-      {/* Minimal Top-Left Hero Cartouche */}
-      <div className="pointer-events-none fixed top-20 left-4 z-20 sm:left-6">
+      {/* Minimal Top-Left Hero Cartouche + Compact Main Quest Tracker */}
+      <div className="pointer-events-none fixed top-20 left-4 z-20 flex flex-col gap-2.5 sm:left-6">
         <div className="rpg-frame rpg-frame-ornate pointer-events-auto max-w-[260px] px-4 py-3">
           <div className="flex items-center gap-2 text-[10px] font-bold tracking-[0.18em] text-[#d9a441] uppercase">
             <Flame className="h-3 w-3 text-[#d98441]" />
@@ -117,22 +136,56 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
               </>
             )}
           </div>
-          <h1 className="font-fantasy mt-1 text-xl font-bold text-[#efe9dc]">
-            {lang === 'fr' ? 'Le Sanctuaire' : 'The Sanctuary'}
-          </h1>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <h1 className="font-fantasy text-xl font-bold text-[#efe9dc]">
+              {lang === 'fr' ? 'Le Sanctuaire' : 'The Sanctuary'}
+            </h1>
+            <button
+              onClick={onOpenGuide}
+              title={lang === 'fr' ? 'Guide & Initiation' : 'Guide & Initiation'}
+              aria-label={lang === 'fr' ? 'Guide & Initiation' : 'Guide & Initiation'}
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-[#d9a441]/35 bg-[#191621] text-[#d9a441] transition hover:border-[#f0c869] hover:text-[#f0c869]"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <div className="rpg-divider my-2.5" />
-          <button
-            onClick={onStartDaily}
-            className="rpg-btn-gold flex w-full items-center justify-between gap-3 px-3 py-2 text-xs font-bold"
-          >
-            <span className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" />
-              {lang === 'fr' ? 'Donjon du Jour' : 'Daily Run'}
-            </span>
-            <span className="text-[10px] font-semibold opacity-80">
-              {daily.biome.name[lang].split(' ')[0]}
-            </span>
-          </button>
+          {unlocks.daily ? (
+            <button
+              onClick={onStartDaily}
+              className="rpg-btn-gold flex w-full items-center justify-between gap-3 px-3 py-2 text-xs font-bold"
+            >
+              <span className="flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5" />
+                {lang === 'fr' ? 'Donjon du Jour' : 'Daily Run'}
+              </span>
+              <span className="text-[10px] font-semibold opacity-80">
+                {daily.biome.name[lang].split(' ')[0]}
+              </span>
+            </button>
+          ) : !unlocks.tutorialDone ? (
+            <button
+              onClick={onStartTutorial}
+              className="rpg-btn-gold flex w-full items-center justify-between gap-2 px-3 py-2 text-xs font-bold"
+            >
+              <span className="flex items-center gap-1.5">
+                <Compass className="h-3.5 w-3.5" />
+                {lang === 'fr' ? 'Lancer l’Initiation' : 'Start Initiation'}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button
+              onClick={() => onNavigate('expeditions')}
+              className="rpg-btn-gold flex w-full items-center justify-between gap-2 px-3 py-2 text-xs font-bold"
+            >
+              <span className="flex items-center gap-1.5">
+                <Compass className="h-3.5 w-3.5" />
+                {lang === 'fr' ? 'Forêt des Runes' : 'Rune Forest'}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
 
           <button
             onClick={() => setRitualOpen(true)}
@@ -153,9 +206,73 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
             )}
           </button>
         </div>
+
+        {/* Main Quest Tracker */}
+        {currentMainQuestStep && (() => {
+          const cur = Math.min(
+            getMainQuestProgress(currentMainQuestStep.id),
+            currentMainQuestStep.target
+          );
+          return (
+            <div className="rpg-frame pointer-events-auto max-w-[260px] px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2 text-[9px] font-bold tracking-[0.18em] text-[#d9a441] uppercase">
+                <span className="flex items-center gap-1">
+                  <ScrollText className="h-3 w-3" />
+                  {lang === 'fr' ? 'Quête Principale' : 'Main Quest'}
+                </span>
+                <span className="font-mono-game text-[#efe9dc]">
+                  {currentMainQuestStep.order}/{MAIN_QUEST_STEPS.length}
+                </span>
+              </div>
+              <div className="font-fantasy mt-1 text-sm font-bold text-[#efe9dc]">
+                {currentMainQuestStep.title[lang]}
+              </div>
+              <p className="mt-0.5 text-[10px] leading-snug text-[#9d95a8]">
+                {currentMainQuestStep.desc[lang]}
+              </p>
+              <div className="mt-2">
+                <div className="mb-1 flex items-center justify-between text-[9px] font-semibold">
+                  <span className="truncate text-[#f0c869]">
+                    {currentMainQuestStep.unlockLabel[lang]}
+                  </span>
+                  <span className="ml-1 shrink-0 font-mono-game text-[#efe9dc]">
+                    {cur}/{currentMainQuestStep.target}
+                  </span>
+                </div>
+                <SegmentedBar
+                  value={cur}
+                  max={currentMainQuestStep.target}
+                  fillClass={
+                    canClaimMainQuest
+                      ? 'bg-gradient-to-r from-[#2e8562] to-[#5bc496]'
+                      : 'bg-gradient-to-r from-[#c68e2d] to-[#f0c869]'
+                  }
+                  heightClass="h-1.5"
+                />
+              </div>
+              {canClaimMainQuest ? (
+                <button
+                  onClick={() => void claimMainQuestStep(currentMainQuestStep.id)}
+                  className="rpg-btn-gold mt-2 flex w-full items-center justify-center gap-1 py-1.5 text-[10px] font-bold uppercase tracking-wider"
+                >
+                  <Gift className="h-3 w-3" />
+                  {lang === 'fr' ? 'Réclamer' : 'Claim'} (+{currentMainQuestStep.rewardGold}g)
+                </button>
+              ) : (
+                <button
+                  onClick={() => onMainQuestAction(currentMainQuestStep.actionTarget)}
+                  className="rpg-btn-ghost mt-2 flex w-full items-center justify-center gap-1 py-1.5 text-[10px] font-bold"
+                >
+                  <span>{currentMainQuestStep.actionLabel[lang]}</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
-      {/* Bottom Minimal Action Dock — leaves 3D diorama wide open */}
+      {/* Bottom Minimal Action Dock — shows only unlocked modes */}
       <div className="pointer-events-none fixed right-4 bottom-20 left-4 z-20 flex justify-center md:bottom-7">
         <div className="rpg-frame pointer-events-auto flex flex-wrap items-center justify-center gap-2 p-2">
           <button
@@ -168,48 +285,58 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
             </span>
           </button>
 
-          <button
-            onClick={() => onNavigate('pvp')}
-            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
-          >
-            <Swords className="h-3.5 w-3.5 text-[#c9444c]" />
-            <span>{lang === 'fr' ? 'Duel 1v1' : '1v1 Duel'}</span>
-          </button>
+          {unlocks.pvp && (
+            <button
+              onClick={() => onNavigate('pvp')}
+              className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+            >
+              <Swords className="h-3.5 w-3.5 text-[#c9444c]" />
+              <span>{lang === 'fr' ? 'Duel 1v1' : '1v1 Duel'}</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => onNavigate('coop')}
-            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
-          >
-            <Users className="h-3.5 w-3.5 text-[#5bc496]" />
-            <span>Co-op</span>
-          </button>
+          {unlocks.coop && (
+            <button
+              onClick={() => onNavigate('coop')}
+              className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+            >
+              <Users className="h-3.5 w-3.5 text-[#5bc496]" />
+              <span>Co-op</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => onNavigate('tower')}
-            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
-          >
-            <Layers className="h-3.5 w-3.5 text-[#d9a441]" />
-            <span>
-              {lang === 'fr' ? 'Tour' : 'Spire'}{' '}
-              <span className="font-mono-game text-[#d9a441]">{profile.best_tower_floor}</span>
-            </span>
-          </button>
+          {unlocks.tower && (
+            <button
+              onClick={() => onNavigate('tower')}
+              className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+            >
+              <Layers className="h-3.5 w-3.5 text-[#d9a441]" />
+              <span>
+                {lang === 'fr' ? 'Tour' : 'Spire'}{' '}
+                <span className="font-mono-game text-[#d9a441]">{profile.best_tower_floor}</span>
+              </span>
+            </button>
+          )}
 
-          <button
-            onClick={() => onNavigate('world_boss')}
-            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
-          >
-            <Crown className="h-3.5 w-3.5 text-[#b197fc]" />
-            <span>{lang === 'fr' ? 'Titan' : 'Titan'}</span>
-          </button>
+          {unlocks.worldBoss && (
+            <button
+              onClick={() => onNavigate('world_boss')}
+              className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+            >
+              <Crown className="h-3.5 w-3.5 text-[#b197fc]" />
+              <span>{lang === 'fr' ? 'Titan' : 'Titan'}</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => onNavigate('leaderboard')}
-            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
-          >
-            <Trophy className="h-3.5 w-3.5 text-[#f0c869]" />
-            <span>{lang === 'fr' ? 'Panthéon' : 'Pantheon'}</span>
-          </button>
+          {unlocks.leaderboard && (
+            <button
+              onClick={() => onNavigate('leaderboard')}
+              className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+            >
+              <Trophy className="h-3.5 w-3.5 text-[#f0c869]" />
+              <span>{lang === 'fr' ? 'Panthéon' : 'Pantheon'}</span>
+            </button>
+          )}
 
           <button
             onClick={() => setCampOpen((v) => !v)}

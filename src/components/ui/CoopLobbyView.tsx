@@ -41,7 +41,7 @@ interface CoopLobbyViewProps {
 }
 
 export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
-  const { user, profile, recentCoopRaids, showToast } = useGameStore();
+  const { user, profile, unlocks, recentCoopRaids, showToast } = useGameStore();
   const lang = profile.preferred_lang;
 
   const myPeerId = useMemo(
@@ -521,20 +521,36 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex gap-1.5">
-                  {(['normal', 'heroic', 'mythic'] as CoopDifficulty[]).map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => setSelectedDiff(d)}
-                      className={`rounded-[4px] border px-3 py-1.5 text-[11px] font-bold transition ${
-                        selectedDiff === d
-                          ? 'border-[#f0c869] bg-[#2f2618]'
-                          : 'border-[#ebe2d0]/12 bg-[#121017] opacity-75 hover:opacity-100'
-                      }`}
-                      style={{ color: COOP_DIFFICULTIES[d].color }}
-                    >
-                      {COOP_DIFFICULTIES[d].name[lang]}
-                    </button>
-                  ))}
+                  {(['normal', 'heroic', 'mythic'] as CoopDifficulty[]).map((d) => {
+                    const mythicLocked = d === 'mythic' && !unlocks.coopMythic;
+                    const active = selectedDiff === d && !mythicLocked;
+                    return (
+                      <button
+                        key={d}
+                        disabled={mythicLocked}
+                        onClick={() => setSelectedDiff(d)}
+                        title={
+                          mythicLocked
+                            ? lang === 'fr'
+                              ? 'Débloqué au Prestige ★1'
+                              : 'Unlocks at Prestige ★1'
+                            : undefined
+                        }
+                        className={`inline-flex items-center gap-1 rounded-[4px] border px-3 py-1.5 text-[11px] font-bold transition ${
+                          mythicLocked
+                            ? 'cursor-not-allowed border-[#ebe2d0]/8 bg-[#0e0c12] text-[#6d6678]'
+                            : active
+                            ? 'border-[#f0c869] bg-[#2f2618]'
+                            : 'border-[#ebe2d0]/12 bg-[#121017] opacity-75 hover:opacity-100'
+                        }`}
+                        style={mythicLocked ? undefined : { color: COOP_DIFFICULTIES[d].color }}
+                      >
+                        {mythicLocked && <Lock className="h-3 w-3" />}
+                        {COOP_DIFFICULTIES[d].name[lang]}
+                        {mythicLocked ? ' ★1' : ''}
+                      </button>
+                    );
+                  })}
                 </div>
                 <button
                   onClick={() => setIsPublic((v) => !v)}

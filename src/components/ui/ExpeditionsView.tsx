@@ -19,7 +19,7 @@ interface ExpeditionsViewProps {
 }
 
 export function ExpeditionsView({ onStartBiome, embedded }: ExpeditionsViewProps) {
-  const { profile, inventory, getMasteryCleared } = useGameStore();
+  const { profile, inventory, unlocks, getMasteryCleared } = useGameStore();
   const lang = profile.preferred_lang;
   const heroClass = CLASSES[profile.hero_class];
   const [selectedTiers, setSelectedTiers] = useState<Partial<Record<BiomeId, number>>>({});
@@ -38,7 +38,7 @@ export function ExpeditionsView({ onStartBiome, embedded }: ExpeditionsViewProps
       />
 
       <div className="grid gap-4 md:grid-cols-2">
-        {BIOME_ORDER.map((id) => {
+        {BIOME_ORDER.map((id, biomeIdx) => {
           const biome = BIOMES[id];
           const reqFocus = Math.max(0, biome.focusRequired - heroClass.focusDiscount);
           const unlocked = profile.stat_focus >= reqFocus;
@@ -57,10 +57,13 @@ export function ExpeditionsView({ onStartBiome, embedded }: ExpeditionsViewProps
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div
-                      className="text-[10px] font-bold tracking-[0.18em] uppercase"
+                      className="flex items-center gap-2 text-[10px] font-bold tracking-[0.18em] uppercase"
                       style={{ color: biome.accentColor }}
                     >
-                      {biome.subtitle[lang]}
+                      <span className="rounded-[3px] border border-[#d9a441]/30 bg-[#121017] px-1.5 py-0.5 font-mono-game text-[#f0c869]">
+                        {biomeIdx + 1}/{BIOME_ORDER.length}
+                      </span>
+                      <span>{biome.subtitle[lang]}</span>
                     </div>
                     <h2 className="font-fantasy mt-1 text-xl font-bold text-[#efe9dc]">
                       {biome.name[lang]}
@@ -99,7 +102,9 @@ export function ExpeditionsView({ onStartBiome, embedded }: ExpeditionsViewProps
                     </div>
                     <div className="flex gap-1.5">
                       {MASTERY_TIERS.map((t) => {
-                        const tierUnlocked = t.tier <= clearedTier + 1;
+                        const prestigeLocked =
+                          t.tier >= 4 && !unlocks.masteryHighTiers && t.tier > clearedTier;
+                        const tierUnlocked = t.tier <= clearedTier + 1 && !prestigeLocked;
                         const active = selectedTier === t.tier;
                         return (
                           <button
@@ -107,6 +112,13 @@ export function ExpeditionsView({ onStartBiome, embedded }: ExpeditionsViewProps
                             disabled={!tierUnlocked}
                             onClick={() =>
                               setSelectedTiers((prev) => ({ ...prev, [id]: t.tier }))
+                            }
+                            title={
+                              prestigeLocked
+                                ? lang === 'fr'
+                                  ? 'Débloqué au Prestige ★1'
+                                  : 'Unlocks at Prestige ★1'
+                                : undefined
                             }
                             className={`flex-1 rounded-[4px] border py-1 font-mono-game text-[10px] font-bold transition ${
                               active
@@ -119,11 +131,18 @@ export function ExpeditionsView({ onStartBiome, embedded }: ExpeditionsViewProps
                               active ? { borderColor: t.color, color: t.color } : undefined
                             }
                           >
-                            T{t.tier}
+                            {prestigeLocked ? `T${t.tier} ★1` : `T${t.tier}`}
                           </button>
                         );
                       })}
                     </div>
+                    {!unlocks.masteryHighTiers && (
+                      <div className="mt-1 text-[9px] text-[#9d95a8]/80">
+                        {lang === 'fr'
+                          ? 'Tiers T4–T5 débloqués au Prestige ★1.'
+                          : 'Tiers T4–T5 unlock at Prestige ★1.'}
+                      </div>
+                    )}
                   </div>
                 )}
 

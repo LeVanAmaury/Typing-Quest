@@ -72,11 +72,18 @@ const SLOT_POSITIONS = [
 ];
 
 export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
-  const { profile, recordRunResult, recordWorldBossHit, recordRelicDiscovery } = useGameStore();
+  const {
+    profile,
+    recordRunResult,
+    recordWorldBossHit,
+    recordRelicDiscovery,
+    completeTutorial,
+  } = useGameStore();
   const lang = profile.preferred_lang;
   const heroClassDef = CLASSES[profile.hero_class];
   const isWorldBoss = Boolean(config.isWorldBoss);
   const isEndless = Boolean(config.isEndless);
+  const isTutorial = Boolean(config.isTutorial);
 
   // Equipped RPG Gear, Relic Set Passives & Ascension bonuses
   const weaponDef = getShopItem(profile.equipped_weapon);
@@ -143,7 +150,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
   const hpMult = isEndless
     ? 1 + (currentFloor - 1) * 0.24
-    : tierDef.hpMult * modHpMult;
+    : tierDef.hpMult * modHpMult * (isTutorial ? 0.55 : 1);
   const enemyDmgMult = isEndless
     ? 1 + (currentFloor - 1) * 0.08
     : tierDef.dmgMult;
@@ -301,7 +308,8 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         text = wordPoolList[Math.floor(Math.random() * wordPoolList.length)];
       }
 
-      const extraTime = getRelicStacks('extra_time') * 1.6 + timerBonusSec;
+      const extraTime =
+        getRelicStacks('extra_time') * 1.6 + timerBonusSec + (isTutorial ? 2.5 : 0);
       const enrageMult = bossEnragedRef.current ? 0.88 : 1;
       const durationMs = Math.max(
         2800,
@@ -327,6 +335,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     enemyDef.isBoss,
     enemyDef.timerSeconds,
     getRelicStacks,
+    isTutorial,
     lang,
     maxHp,
     relicDraft,
@@ -363,7 +372,14 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       let inkBase = victory ? biome.rewardInk : Math.round(biome.rewardInk * 0.3);
       let lootItemKey: string | null = null;
 
-      if (isEndless) {
+      if (isTutorial) {
+        xpBase = victory ? 120 : 40;
+        goldBase = victory ? 100 : 25;
+        inkBase = victory ? 25 : 8;
+        if (victory) {
+          void completeTutorial();
+        }
+      } else if (isEndless) {
         const accRew = endlessFloorRewardsRef.current;
         xpBase = Math.max(25, accRew.xp);
         goldBase = Math.max(15, accRew.gold);
@@ -446,6 +462,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       biome.rewardGold,
       biome.rewardInk,
       biome.rewardXp,
+      completeTutorial,
       config.biome,
       config.bossId,
       config.masteryKey,
@@ -459,6 +476,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       getRelicStacks,
       heroClassDef.xpMultiplier,
       isEndless,
+      isTutorial,
       isWorldBoss,
       maxCombo,
       modRewardMult,
@@ -677,6 +695,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     applyEnemyDamage,
     baseDamage,
     getRelicStacks,
+    isTutorial,
     lang,
     maxHp,
     profile.hero_class,
@@ -898,7 +917,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         dmg *= 1 + Math.min(0.6, newCombo * 0.03) * frenzyStacks;
       }
 
-      let isCrit = newCombo % 5 === 0 || chip.text.length >= 8;
+      const prestigeCritBonus = profile.ascension_level >= 3 ? 0.15 : 0;
+      let isCrit =
+        newCombo % 5 === 0 ||
+        chip.text.length >= 8 ||
+        (prestigeCritBonus > 0 && Math.random() < prestigeCritBonus);
       const longStacks = getRelicStacks('long_word_crit');
       if (longStacks > 0 && chip.text.length >= 7) dmg *= 1 + 0.4 * longStacks;
 
@@ -1255,6 +1278,27 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 </span>
               );
             })}
+          </div>
+        )}
+
+        {/* Tutorial Guided Coaching Banner */}
+        {isTutorial && !summary && (
+          <div className="mx-auto mt-2.5 max-w-xl rounded-[4px] border border-[#f0c869]/55 bg-[#241d11]/92 px-4 py-1.5 text-center text-xs font-semibold text-[#f6dc9b]">
+            {relicDraft
+              ? lang === 'fr'
+                ? 'Choisissez une relique avec les flèches ← → puis Entrée !'
+                : 'Choose a relic with ← → arrow keys then press Enter!'
+              : spellCharge >= 100
+              ? lang === 'fr'
+                ? 'Sort prêt ! Appuyez sur TAB (ou cliquez sur Sort) pour déclencher votre pouvoir !'
+                : 'Spell ready! Press TAB (or click Spell) to unleash your power!'
+              : roomIndex === 0
+              ? lang === 'fr'
+                ? 'Tapez un mot affiché au clavier pour attaquer le Gobelin avant la fin de sa jauge !'
+                : 'Type any displayed word to strike the Goblin before its timer runs out!'
+              : lang === 'fr'
+              ? 'Dernière vague ! Enchaînez les mots pour monter votre combo et vaincre le Squelette !'
+              : 'Final wave! Chain words to build your combo and defeat the Skeleton!'}
           </div>
         )}
       </div>

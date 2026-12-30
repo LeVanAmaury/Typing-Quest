@@ -11,11 +11,13 @@ import type { AdventureSubView } from './components/ui/AdventureHubView';
 import { AuthModal } from './components/ui/AuthModal';
 import { SanctuaryOverlay } from './components/ui/SanctuaryOverlay';
 import { TopBar } from './components/ui/TopBar';
+import { TutorialModal } from './components/ui/TutorialModal';
 import type {
   ActiveCombatConfig,
   BiomeId,
   CoopMatchConfig,
   EnemyId,
+  MainQuestActionTarget,
   PvpMatchConfig,
   QuestDef,
   ViewId,
@@ -55,10 +57,13 @@ const ADVENTURE_SUB_VIEWS: AdventureSubView[] = [
 ];
 
 function TypingQuestApp() {
-  const { profile, toast, isLoading } = useGameStore();
+  const { profile, unlocks, completeTutorial, toast, isLoading } = useGameStore();
   const lang = profile.preferred_lang;
   const [view, setView] = useState<ViewId>('sanctuary');
   const [authOpen, setAuthOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [dismissedAutoTutorial, setDismissedAutoTutorial] = useState(false);
+  const [heroInitialTab, setHeroInitialTab] = useState<'stats' | 'gear' | 'ascension' | 'codex'>('stats');
   const [combatConfig, setCombatConfig] = useState<ActiveCombatConfig | null>(null);
   const [combatKey, setCombatKey] = useState(1);
   const [pvpConfig, setPvpConfig] = useState<PvpMatchConfig | null>(null);
@@ -78,6 +83,55 @@ function TypingQuestApp() {
     setCombatConfig(cfg);
     setCombatKey((k) => k + 1);
     setView('combat');
+  };
+
+  const handleStartTutorial = () => {
+    setTutorialOpen(false);
+    setDismissedAutoTutorial(true);
+    launchCombat({
+      mode: 'quest',
+      biome: 'forest',
+      title: lang === 'fr' ? 'Combat d’Initiation' : 'Initiation Trial',
+      rooms: ['goblin', 'skeleton'],
+      wordPool: 'simple',
+      customWords:
+        lang === 'fr'
+          ? ['feu', 'lame', 'rune', 'vent', 'or', 'sort', 'coup', 'force', 'garde', 'acier', 'brise', 'victoire']
+          : ['fire', 'blade', 'rune', 'wind', 'gold', 'spell', 'strike', 'force', 'guard', 'steel', 'spark', 'victory'],
+      isTutorial: true,
+    });
+  };
+
+  const handleMainQuestAction = (target: MainQuestActionTarget) => {
+    switch (target) {
+      case 'tutorial':
+        handleStartTutorial();
+        break;
+      case 'expeditions':
+        setView('expeditions');
+        break;
+      case 'bosses':
+        setView('bosses');
+        break;
+      case 'coop':
+        setView('coop');
+        break;
+      case 'world_boss':
+        setView('world_boss');
+        break;
+      case 'tower':
+        setView('tower');
+        break;
+      case 'ascension':
+        setHeroInitialTab('ascension');
+        setView('hero');
+        break;
+      case 'hero':
+      default:
+        setHeroInitialTab('stats');
+        setView('hero');
+        break;
+    }
   };
 
   const handleStartPvpMatch = (cfg: PvpMatchConfig) => {
@@ -199,7 +253,13 @@ function TypingQuestApp() {
       )}
 
       {view === 'sanctuary' && (
-        <SanctuaryOverlay onNavigate={setView} onStartDaily={handleStartDaily} />
+        <SanctuaryOverlay
+          onNavigate={setView}
+          onStartDaily={handleStartDaily}
+          onStartTutorial={handleStartTutorial}
+          onOpenGuide={() => setTutorialOpen(true)}
+          onMainQuestAction={handleMainQuestAction}
+        />
       )}
       <Suspense
         fallback={
@@ -222,11 +282,20 @@ function TypingQuestApp() {
             onStartPvpMatch={handleStartPvpMatch}
             onStartCoopRaid={handleStartCoopRaid}
             onOpenAuth={() => setAuthOpen(true)}
+            onOpenAscension={() => {
+              setHeroInitialTab('ascension');
+              setView('hero');
+            }}
           />
         )}
-        {view === 'quests' && <QuestsView onStartQuest={handleStartQuest} />}
+        {view === 'quests' && (
+          <QuestsView
+            onStartQuest={handleStartQuest}
+            onMainQuestAction={handleMainQuestAction}
+          />
+        )}
         {view === 'training' && <TrainingView />}
-        {view === 'hero' && <HeroProfileView />}
+        {view === 'hero' && <HeroProfileView initialTab={heroInitialTab} />}
         {view === 'combat' && combatConfig && (
           <CombatView
             key={combatKey}
@@ -273,6 +342,22 @@ function TypingQuestApp() {
       </Suspense>
 
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
+
+      {view === 'sanctuary' &&
+        (tutorialOpen || (!unlocks.tutorialDone && !dismissedAutoTutorial)) && (
+          <TutorialModal
+            onClose={() => {
+              setTutorialOpen(false);
+              setDismissedAutoTutorial(true);
+            }}
+            onStartTutorial={handleStartTutorial}
+            onSkip={() => {
+              setTutorialOpen(false);
+              setDismissedAutoTutorial(true);
+              void completeTutorial();
+            }}
+          />
+        )}
 
       {toast && (
         <div className="animate-pop-in rpg-frame fixed right-4 bottom-24 z-50 px-4 py-2.5 text-xs font-semibold text-[#f0c869] md:bottom-6">
