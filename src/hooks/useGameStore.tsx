@@ -74,6 +74,22 @@ const GUEST_COOP_RAIDS_KEY = 'tq3d_coop_raids_v1';
 
 const FREE_ITEM_KEYS = SHOP_ITEMS.filter((i) => i.free).map((i) => i.key);
 
+function normalizeUsernameSlug(username: string): string {
+  return username
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function toAuthEmail(identifier: string): string {
+  const clean = identifier.trim();
+  if (clean.includes('@')) return clean.toLowerCase();
+  return `${normalizeUsernameSlug(clean)}@players.typingquest.gg`;
+}
+
 function rollCosmeticDrop(
   ownedInventory: string[],
   preferredKeys: string[],
@@ -269,13 +285,12 @@ interface GameStoreValue {
   showToast: (msg: string) => void;
   setLang: (lang: Lang) => Promise<void>;
   toggleSound: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signIn: (identifier: string, password: string) => Promise<{ error?: string }>;
   signUp: (
-    email: string,
-    password: string,
     username: string,
+    password: string,
     heroClass: HeroClass
-  ) => Promise<{ error?: string; needsConfirmation?: boolean }>;
+  ) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   upgradeStat: (stat: 'precision' | 'speed' | 'endurance' | 'focus') => Promise<void>;
   setHeroClass: (heroClass: HeroClass) => Promise<void>;
@@ -846,16 +861,57 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     await persistProfilePatch({ sound_enabled: next });
   }, [profile.sound_enabled, persistProfilePatch]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    if (!supabase) return { error: 'Supabase non configuré.' };
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
-    return {};
-  }, []);
+  const signIn = useCallback(
+    async (identifier: string, password: string) => {
+      if (!supabase) return { error: 'Supabase non configuré.' };
+      const clean = identifier.trim();
+      if (!clean) {
+        return {
+          error:
+            profile.preferred_lang === 'fr'
+              ? 'Entrez votre pseudo ou email.'
+              : 'Enter your username or email.',
+        };
+      }
+      const email = toAuthEmail(clean);
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        if (/invalid login credentials/i.test(error.message)) {
+          return {
+            error:
+              profile.preferred_lang === 'fr'
+                ? 'Pseudo ou mot de passe incorrect.'
+                : 'Incorrect username or password.',
+          };
+        }
+        if (/email not confirmed/i.test(error.message)) {
+          return {
+            error:
+              profile.preferred_lang === 'fr'
+                ? 'Désactivez « Confirm email » dans Supabase Dashboard (Authentication → Providers → Email).'
+                : 'Disable "Confirm email" in Supabase Dashboard (Authentication → Providers → Email).',
+          };
+        }
+        return { error: error.message };
+      }
+      return {};
+    },
+    [profile.preferred_lang]
+  );
 
   const signUp = useCallback(
-    async (email: string, password: string, username: string, heroClass: HeroClass) => {
+    async (username: string, password: string, heroClass: HeroClass) => {
       if (!supabase) return { error: 'Supabase non configuré.' };
+      const slug = normalizeUsernameSlug(username);
+      if (slug.length < 3) {
+        return {
+          error:
+            profile.preferred_lang === 'fr'
+              ? 'Pseudo : au moins 3 lettres ou chiffres.'
+              : 'Username: at least 3 letters or numbers.',
+        };
+      }
+      const email = `${slug}@players.typingquest.gg`;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -866,13 +922,34 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           },
         },
       });
-      if (error) return { error: error.message };
+      if (error) {
+        if (/user already registered|already exists/i.test(error.message)) {
+          return {
+            error:
+              profile.preferred_lang === 'fr'
+                ? 'Ce pseudo est déjà pris.'
+                : 'This username is already taken.',
+          };
+        }
+        return { error: error.message };
+      }
       if (!data.session) {
-        return { needsConfirmation: true };
+        const retry = await supabase.auth.signInWithPassword({ email, password });
+        if (retry.error) {
+          if (/email not confirmed/i.test(retry.error.message)) {
+            return {
+              error:
+                profile.preferred_lang === 'fr'
+                  ? 'Compte créé, mais Supabase demande encore une confirmation email. Désactivez « Confirm email » dans Supabase Dashboard (Authentication → Providers → Email).'
+                  : 'Account created, but Supabase still requires email confirmation. Disable "Confirm email" in Supabase Dashboard (Authentication → Providers → Email).',
+            };
+          }
+          return { error: retry.error.message };
+        }
       }
       return {};
     },
-    []
+    [profile.preferred_lang]
   );
 
   const signOut = useCallback(async () => {

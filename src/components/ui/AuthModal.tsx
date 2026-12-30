@@ -13,22 +13,20 @@ export function AuthModal({ onClose }: AuthModalProps) {
   const { profile, isGuest, signIn, signUp, signOut } = useGameStore();
   const lang = profile.preferred_lang;
   const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [heroClass, setHeroClass] = useState<HeroClass>('Berserker');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     setSubmitting(true);
 
     if (mode === 'login') {
-      const res = await signIn(email, password);
+      const res = await signIn(identifier, password);
       if (res.error) setError(res.error);
       else onClose();
     } else {
@@ -37,17 +35,9 @@ export function AuthModal({ onClose }: AuthModalProps) {
         setSubmitting(false);
         return;
       }
-      const res = await signUp(email, password, username, heroClass);
+      const res = await signUp(username, password, heroClass);
       if (res.error) setError(res.error);
-      else if (res.needsConfirmation) {
-        setNotice(
-          lang === 'fr'
-            ? 'Compte créé. Vérifiez votre boîte mail pour confirmer votre inscription.'
-            : 'Account created. Please check your email to confirm your signup.'
-        );
-      } else {
-        onClose();
-      }
+      else onClose();
     }
     setSubmitting(false);
   };
@@ -149,18 +139,35 @@ export function AuthModal({ onClose }: AuthModalProps) {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-              {mode === 'signup' && (
+              {mode === 'login' ? (
+                <div>
+                  <label className="text-[11px] font-semibold text-[#9d95a8]">
+                    {lang === 'fr' ? 'Pseudo ou email' : 'Username or email'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="Aventurier"
+                    autoComplete="username"
+                    className="mt-1 w-full rounded-[4px] border border-[#ebe2d0]/15 bg-[#100e15] px-3 py-2 text-sm text-[#efe9dc] outline-none focus:border-[#d9a441]"
+                  />
+                </div>
+              ) : (
                 <>
                   <div>
                     <label className="text-[11px] font-semibold text-[#9d95a8]">
-                      {lang === 'fr' ? 'Nom du héros' : 'Hero name'}
+                      {lang === 'fr' ? 'Nom du héros (pseudo)' : 'Hero name (username)'}
                     </label>
                     <input
                       type="text"
                       required
+                      minLength={3}
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="Aventurier"
+                      autoComplete="username"
                       className="mt-1 w-full rounded-[4px] border border-[#ebe2d0]/15 bg-[#100e15] px-3 py-2 text-sm text-[#efe9dc] outline-none focus:border-[#d9a441]"
                     />
                   </div>
@@ -194,18 +201,6 @@ export function AuthModal({ onClose }: AuthModalProps) {
               )}
 
               <div>
-                <label className="text-[11px] font-semibold text-[#9d95a8]">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="hero@typingquest.gg"
-                  className="mt-1 w-full rounded-[4px] border border-[#ebe2d0]/15 bg-[#100e15] px-3 py-2 text-sm text-[#efe9dc] outline-none focus:border-[#d9a441]"
-                />
-              </div>
-
-              <div>
                 <label className="text-[11px] font-semibold text-[#9d95a8]">
                   {lang === 'fr' ? 'Mot de passe' : 'Password'}
                 </label>
@@ -216,18 +211,22 @@ export function AuthModal({ onClose }: AuthModalProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   className="mt-1 w-full rounded-[4px] border border-[#ebe2d0]/15 bg-[#100e15] px-3 py-2 text-sm text-[#efe9dc] outline-none focus:border-[#d9a441]"
                 />
               </div>
 
+              {mode === 'signup' && (
+                <p className="text-[11px] text-[#9d95a8]">
+                  {lang === 'fr'
+                    ? 'Aucun email requis — choisissez simplement un pseudo et un mot de passe.'
+                    : 'No email needed — just pick a username and password.'}
+                </p>
+              )}
+
               {error && (
                 <div className="rounded-[4px] border border-[#c9444c]/50 bg-[#c9444c]/15 px-3 py-2 text-xs text-[#f0a8ad]">
                   {error}
-                </div>
-              )}
-              {notice && (
-                <div className="rounded-[4px] border border-[#3fa37a]/50 bg-[#3fa37a]/15 px-3 py-2 text-xs text-[#9be4c2]">
-                  {notice}
                 </div>
               )}
 
