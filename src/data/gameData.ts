@@ -4,6 +4,7 @@ import type {
   BiomeId,
   BuildingDef,
   ClassDef,
+  DailyCheckinRewardDef,
   DailyModifier,
   DailyQuestDef,
   DailyRunConfig,
@@ -15,6 +16,8 @@ import type {
   QuestDef,
   RelicDef,
   RelicEffectKey,
+  RelicSetDef,
+  RelicSetId,
   ShopItemDef,
   TowerMilestoneDef,
   WorldBossConfig,
@@ -627,6 +630,88 @@ export const RELICS: Record<RelicEffectKey, RelicDef> = {
 
 export const RELIC_KEYS: RelicEffectKey[] = Object.keys(RELICS) as RelicEffectKey[];
 
+export const RELIC_SETS: RelicSetDef[] = [
+  {
+    id: 'set_blade',
+    name: { fr: 'Lame d’Obsidienne', en: 'Obsidian Blade' },
+    bonusLabel: { fr: '+5% Dégâts de base', en: '+5% Base Damage' },
+    relics: ['long_word_crit', 'double_hit_5', 'first_strike', 'speed_damage', 'blood_frenzy'],
+    color: '#c9444c',
+  },
+  {
+    id: 'set_aegis',
+    name: { fr: 'Égide du Sanctuaire', en: 'Sanctuary Aegis' },
+    bonusLabel: { fr: '+15 PV max • +10 Bouclier', en: '+15 Max HP • +10 Shield' },
+    relics: ['combo_heal', 'room_shield', 'mistake_forgiveness', 'frost_armor', 'phoenix_heart'],
+    color: '#3fa37a',
+  },
+  {
+    id: 'set_arcane',
+    name: { fr: 'Arcanes du Scribe', en: 'Scribe’s Arcana' },
+    bonusLabel: { fr: '+10% Charge Sort • +0.5s chrono', en: '+10% Spell Charge • +0.5s timer' },
+    relics: ['burn_dot', 'extra_time', 'spell_charge', 'arcane_echo', 'chain_lightning'],
+    color: '#8b6fd6',
+  },
+  {
+    id: 'set_fortune',
+    name: { fr: 'Fortune Dorée', en: 'Gilded Fortune' },
+    bonusLabel: { fr: '+12% Or • +12% Encre', en: '+12% Gold • +12% Ink' },
+    relics: ['gold_boost', 'ink_vampire', 'chronos_grace', 'double_spell', 'treasure_hunter'],
+    color: '#d9a441',
+  },
+];
+
+export function getDiscoveredRelicCount(discovered: Record<string, number>): number {
+  return RELIC_KEYS.filter((k) => (discovered[k] ?? 0) > 0).length;
+}
+
+export function getCompletedRelicSets(discovered: Record<string, number>): RelicSetId[] {
+  return RELIC_SETS.filter((set) => set.relics.every((r) => (discovered[r] ?? 0) > 0)).map(
+    (set) => set.id
+  );
+}
+
+export function computeCollectionScore(params: {
+  discoveredRelics: Record<string, number>;
+  claimedAchievements: number;
+  enemyKills: Record<string, number>;
+  masteryMap: Record<string, number>;
+  ownedNonFreeItems: number;
+}): number {
+  const discoveredCount = getDiscoveredRelicCount(params.discoveredRelics);
+  const completedSets = getCompletedRelicSets(params.discoveredRelics).length;
+  const uniqueBestiaryKills = ALL_ENEMY_IDS.filter((id) => (params.enemyKills[id] ?? 0) > 0).length;
+  const totalMasteryStars = Object.values(params.masteryMap ?? {}).reduce(
+    (sum, tier) => sum + (tier || 0),
+    0
+  );
+  return (
+    discoveredCount * 25 +
+    completedSets * 100 +
+    params.claimedAchievements * 30 +
+    uniqueBestiaryKills * 20 +
+    totalMasteryStars * 15 +
+    params.ownedNonFreeItems * 10
+  );
+}
+
+export const DAILY_CHECKIN_REWARDS: DailyCheckinRewardDef[] = [
+  { day: 1, gold: 120, ink: 25, xp: 0, label: { fr: 'Offrande de l’Aube', en: 'Dawn Offering' } },
+  { day: 2, gold: 180, ink: 40, xp: 0, label: { fr: 'Encre Scellée', en: 'Sealed Ink' } },
+  { day: 3, gold: 240, ink: 60, xp: 200, label: { fr: 'Savoir Runique', en: 'Runic Lore' } },
+  { day: 4, gold: 320, ink: 80, xp: 0, label: { fr: 'Trésor du Camp', en: 'Camp Tribute' } },
+  { day: 5, gold: 400, ink: 110, xp: 350, label: { fr: 'Faveur du Laiton', en: 'Brass Favor' } },
+  { day: 6, gold: 520, ink: 150, xp: 0, label: { fr: 'Relique Mineure', en: 'Lesser Seal' } },
+  {
+    day: 7,
+    gold: 800,
+    ink: 240,
+    xp: 600,
+    guaranteedRelic: true,
+    label: { fr: 'Coffre du Grimoire', en: 'Grimoire Chest' },
+  },
+];
+
 export const STORY_QUESTS: QuestDef[] = [
   // --- CHAPTER I: Awakening of the Scribe ---
   {
@@ -1171,6 +1256,20 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     bonusDamage: 18,
     bonusSpellCharge: 6,
   },
+  {
+    key: 'aura_relic_gold',
+    category: 'aura',
+    name: { fr: 'Aura du Reliquaire', en: 'Reliquary Aura' },
+    desc: { fr: '+14 DMG • +15% Or • +15% XP. Succès 4 sets.', en: '+14 DMG • +15% Gold • +15% XP. 4-set reward.' },
+    costGold: 1500,
+    costInk: 300,
+    rarity: 'legendary',
+    color: '#f0c869',
+    value: 'relic_gold',
+    bonusDamage: 14,
+    bonusGoldMult: 0.15,
+    bonusXpMult: 0.15,
+  },
   // Themes
   {
     key: 'theme_forest',
@@ -1316,6 +1415,39 @@ export const SHOP_ITEMS: ShopItemDef[] = [
     rarity: 'legendary',
     color: '#fde047',
     value: 'L’Ascendant',
+  },
+  {
+    key: 'title_relic_keeper',
+    category: 'title',
+    name: { fr: 'Gardien des Reliques', en: 'Relic Keeper' },
+    desc: { fr: 'Décerné à qui rassemble 12 reliques au Reliquaire.', en: 'Awarded for discovering 12 Reliquary relics.' },
+    costGold: 650,
+    costInk: 130,
+    rarity: 'epic',
+    color: '#b197fc',
+    value: 'Gardien des Reliques',
+  },
+  {
+    key: 'title_grimoire_master',
+    category: 'title',
+    name: { fr: 'Maître du Grimoire', en: 'Grimoire Master' },
+    desc: { fr: 'Collectionneur suprême des 20 reliques.', en: 'Supreme collector of all 20 relics.' },
+    costGold: 1400,
+    costInk: 280,
+    rarity: 'legendary',
+    color: '#f0c869',
+    value: 'Maître du Grimoire',
+  },
+  {
+    key: 'title_bestiary_sage',
+    category: 'title',
+    name: { fr: 'Sage du Bestiaire', en: 'Bestiary Sage' },
+    desc: { fr: 'A terrassé chacune des 9 créatures du Sanctuaire.', en: 'Defeated every one of the 9 Sanctuary foes.' },
+    costGold: 700,
+    costInk: 140,
+    rarity: 'epic',
+    color: '#5bc496',
+    value: 'Sage du Bestiaire',
   },
 ];
 
@@ -1561,6 +1693,8 @@ export function getAuraColor(auraKey: string): string | null {
       return '#a855f7';
     case 'aura_lightning':
       return '#38bdf8';
+    case 'aura_relic_gold':
+      return '#f0c869';
     default:
       return null;
   }
@@ -1820,6 +1954,98 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     target: 1,
     color: '#fde047',
     category: 'progression',
+  },
+  {
+    id: 'ach_relics_5',
+    name: { fr: 'Chasseur de Reliques', en: 'Relic Seeker' },
+    desc: { fr: 'Découvrez 5 reliques différentes dans le Reliquaire.', en: 'Discover 5 unique relics in the Reliquary.' },
+    rewardGold: 220,
+    rewardInk: 50,
+    rewardXp: 250,
+    target: 5,
+    color: '#b197fc',
+    category: 'collection',
+  },
+  {
+    id: 'ach_relics_12',
+    name: { fr: 'Gardien des Reliques', en: 'Relic Keeper' },
+    desc: { fr: 'Découvrez 12 reliques différentes. Titre exclusif offert.', en: 'Discover 12 unique relics. Grants exclusive title.' },
+    rewardGold: 520,
+    rewardInk: 120,
+    rewardXp: 600,
+    target: 12,
+    color: '#b197fc',
+    category: 'collection',
+    lootItemKey: 'title_relic_keeper',
+  },
+  {
+    id: 'ach_relics_20',
+    name: { fr: 'Maître du Grimoire', en: 'Grimoire Master' },
+    desc: { fr: 'Complétez les 20 reliques du Reliquaire. Titre légendaire.', en: 'Collect all 20 Reliquary relics. Legendary title.' },
+    rewardGold: 1400,
+    rewardInk: 350,
+    rewardXp: 1600,
+    target: 20,
+    color: '#f0c869',
+    category: 'collection',
+    lootItemKey: 'title_grimoire_master',
+  },
+  {
+    id: 'ach_relic_set_1',
+    name: { fr: 'Premier Sceau Complet', en: 'First Complete Set' },
+    desc: { fr: 'Complétez un set complet de 5 reliques.', en: 'Complete any 5-relic set.' },
+    rewardGold: 350,
+    rewardInk: 80,
+    rewardXp: 400,
+    target: 1,
+    color: '#d9a441',
+    category: 'collection',
+  },
+  {
+    id: 'ach_relic_set_4',
+    name: { fr: 'Souverain du Reliquaire', en: 'Reliquary Sovereign' },
+    desc: { fr: 'Complétez les 4 sets de reliques. Aura légendaire offerte.', en: 'Complete all 4 relic sets. Legendary aura reward.' },
+    rewardGold: 1800,
+    rewardInk: 450,
+    rewardXp: 2000,
+    target: 4,
+    color: '#f0c869',
+    category: 'collection',
+    lootItemKey: 'aura_relic_gold',
+  },
+  {
+    id: 'ach_bestiary_all',
+    name: { fr: 'Sage du Bestiaire', en: 'Bestiary Sage' },
+    desc: { fr: 'Vainquez chacune des 9 créatures du Sanctuaire.', en: 'Defeat all 9 distinct Sanctuary foes.' },
+    rewardGold: 650,
+    rewardInk: 150,
+    rewardXp: 750,
+    target: 9,
+    color: '#5bc496',
+    category: 'collection',
+    lootItemKey: 'title_bestiary_sage',
+  },
+  {
+    id: 'ach_daily_streak_7',
+    name: { fr: 'Gardien Fidèle', en: 'Devoted Keeper' },
+    desc: { fr: 'Maintenez une série quotidienne de 7 jours.', en: 'Reach a 7-day daily streak.' },
+    rewardGold: 600,
+    rewardInk: 140,
+    rewardXp: 700,
+    target: 7,
+    color: '#d98441',
+    category: 'progression',
+  },
+  {
+    id: 'ach_collector_gear_10',
+    name: { fr: 'Trésorier du Sanctuaire', en: 'Sanctuary Treasurer' },
+    desc: { fr: 'Possédez 10 équipements ou cosmétiques non gratuits.', en: 'Own 10 non-free gear or cosmetic items.' },
+    rewardGold: 450,
+    rewardInk: 100,
+    rewardXp: 500,
+    target: 10,
+    color: '#f0c869',
+    category: 'collection',
   },
 ];
 

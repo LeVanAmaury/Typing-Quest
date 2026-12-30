@@ -23,6 +23,7 @@ const ADVENTURE_SUB_VIEWS: AdventureSubView[] = [
   'bosses',
   'tower',
   'world_boss',
+  'leaderboard',
 ];
 
 function TypingQuestApp() {
@@ -165,6 +166,7 @@ function TypingQuestApp() {
           onStartBoss={handleStartBoss}
           onStartEndless={handleStartEndless}
           onStartWorldBoss={handleStartWorldBoss}
+          onOpenAuth={() => setAuthOpen(true)}
         />
       )}
       {view === 'quests' && <QuestsView onStartQuest={handleStartQuest} />}

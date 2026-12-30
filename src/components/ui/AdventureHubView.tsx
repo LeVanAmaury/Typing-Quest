@@ -1,13 +1,20 @@
-import { Calendar, Compass, Crown, Layers, Skull } from 'lucide-react';
+import { Calendar, Compass, Crown, Layers, Skull, Trophy } from 'lucide-react';
 import { useGameStore } from '../../hooks/useGameStore';
 import type { BiomeId, EnemyId, ViewId } from '../../types/game';
 import { BossesView } from './BossesView';
 import { DailyRunView } from './DailyRunView';
 import { EndlessTowerView } from './EndlessTowerView';
 import { ExpeditionsView } from './ExpeditionsView';
+import { LeaderboardView } from './LeaderboardView';
 import { WorldBossView } from './WorldBossView';
 
-export type AdventureSubView = 'daily' | 'expeditions' | 'bosses' | 'tower' | 'world_boss';
+export type AdventureSubView =
+  | 'daily'
+  | 'expeditions'
+  | 'bosses'
+  | 'tower'
+  | 'world_boss'
+  | 'leaderboard';
 
 interface AdventureHubViewProps {
   activeSubView: AdventureSubView;
@@ -17,6 +24,7 @@ interface AdventureHubViewProps {
   onStartBoss: (bossId: EnemyId, tier: number) => void;
   onStartEndless: (startFloor: number) => void;
   onStartWorldBoss: () => void;
+  onOpenAuth?: () => void;
 }
 
 export function AdventureHubView({
@@ -27,6 +35,7 @@ export function AdventureHubView({
   onStartBoss,
   onStartEndless,
   onStartWorldBoss,
+  onOpenAuth,
 }: AdventureHubViewProps) {
   const { profile } = useGameStore();
   const lang = profile.preferred_lang;
@@ -37,6 +46,7 @@ export function AdventureHubView({
     { id: 'bosses', label: lang === 'fr' ? 'Antre des Boss' : 'Boss Lair', icon: Skull },
     { id: 'tower', label: lang === 'fr' ? 'Tour Infinie' : 'Endless Spire', icon: Layers },
     { id: 'world_boss', label: lang === 'fr' ? 'Titan Mondial' : 'World Boss', icon: Crown },
+    { id: 'leaderboard', label: lang === 'fr' ? 'Panthéon' : 'Pantheon', icon: Trophy },
   ];
 
   return (
@@ -50,14 +60,14 @@ export function AdventureHubView({
             <button
               key={tab.id}
               onClick={() => onSelectSubView(tab.id)}
-              className={`flex items-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-semibold transition ${
+              className={`flex items-center gap-2 rounded-[4px] px-3 py-2 text-xs font-semibold transition ${
                 active
                   ? 'border border-[#f0c869]/55 bg-gradient-to-b from-[#2f2618] to-[#1e1810] text-[#f0c869] shadow-[inset_0_1px_0_rgba(240,200,105,0.2)]'
                   : 'border border-transparent text-[#9d95a8] hover:bg-[#1e1b29] hover:text-[#efe9dc]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
-              <span className="font-fantasy tracking-[0.06em]">{tab.label}</span>
+              <span className="font-fantasy tracking-[0.05em]">{tab.label}</span>
             </button>
           );
         })}
@@ -73,6 +83,9 @@ export function AdventureHubView({
       )}
       {activeSubView === 'world_boss' && (
         <WorldBossView onStartWorldBoss={onStartWorldBoss} embedded />
+      )}
+      {activeSubView === 'leaderboard' && (
+        <LeaderboardView embedded onOpenAuth={onOpenAuth} />
       )}
     </div>
   );

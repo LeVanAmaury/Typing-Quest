@@ -33,6 +33,7 @@ export type ViewId =
   | 'world_boss'
   | 'expeditions'
   | 'bosses'
+  | 'leaderboard'
   | 'quests'
   | 'training'
   | 'hero'
@@ -70,6 +71,11 @@ export interface Profile {
   weapon_upgrade_level: number;
   mastery_map: Record<string, number>;
   enemy_kills: Record<string, number>;
+  discovered_relics: Record<string, number>;
+  equipped_starting_relic: RelicEffectKey | null;
+  collection_score: number;
+  checkin_day: number;
+  last_checkin_date: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -289,6 +295,7 @@ export interface RunSummary {
   totalDamageDealt?: number;
   highestFloor?: number;
   masteryCleared?: number;
+  newlyDiscoveredRelics?: RelicEffectKey[];
 }
 
 export interface RunHistoryEntry {
@@ -354,7 +361,44 @@ export interface AchievementDef {
   rewardXp: number;
   target: number;
   color: string;
-  category: 'combat' | 'speed' | 'progression';
+  category: 'combat' | 'speed' | 'progression' | 'collection';
+  lootItemKey?: string;
+}
+
+export type RelicSetId = 'set_blade' | 'set_aegis' | 'set_arcane' | 'set_fortune';
+
+export interface RelicSetDef {
+  id: RelicSetId;
+  name: Record<Lang, string>;
+  bonusLabel: Record<Lang, string>;
+  relics: RelicEffectKey[];
+  color: string;
+}
+
+export interface DailyCheckinRewardDef {
+  day: number;
+  gold: number;
+  ink: number;
+  xp: number;
+  guaranteedRelic?: boolean;
+  label: Record<Lang, string>;
+}
+
+export type GlobalLeaderboardCategory = 'wpm' | 'tower' | 'prestige' | 'collection' | 'streak';
+
+export interface GlobalLeaderboardRow {
+  id: string;
+  username: string;
+  hero_class: HeroClass;
+  level: number;
+  ascension_level: number;
+  best_wpm: number;
+  best_tower_floor: number;
+  streak_days: number;
+  total_words_typed: number;
+  equipped_title: string | null;
+  discovered_relics: Record<string, number>;
+  collection_score: number;
 }
 
 export interface MasteryTierDef {

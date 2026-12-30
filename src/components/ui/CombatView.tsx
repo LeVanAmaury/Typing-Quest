@@ -19,6 +19,7 @@ import {
   RELIC_KEYS,
   RELICS,
   STORY_QUESTS,
+  getCompletedRelicSets,
   getEndlessFloorEnemy,
   getShopItem,
 } from '../../data/gameData';
@@ -67,19 +68,34 @@ const SLOT_POSITIONS = [
 ];
 
 export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
-  const { profile, recordRunResult, recordWorldBossHit } = useGameStore();
+  const { profile, recordRunResult, recordWorldBossHit, recordRelicDiscovery } = useGameStore();
   const lang = profile.preferred_lang;
   const heroClassDef = CLASSES[profile.hero_class];
   const isWorldBoss = Boolean(config.isWorldBoss);
   const isEndless = Boolean(config.isEndless);
 
-  // Equipped RPG Gear & Ascension bonuses
+  // Equipped RPG Gear, Relic Set Passives & Ascension bonuses
   const weaponDef = getShopItem(profile.equipped_weapon);
   const auraDef = getShopItem(profile.equipped_aura);
+  const completedSets = useMemo(
+    () => getCompletedRelicSets(profile.discovered_relics ?? {}),
+    [profile.discovered_relics]
+  );
+  const hasBladeSet = completedSets.includes('set_blade');
+  const hasAegisSet = completedSets.includes('set_aegis');
+  const hasArcaneSet = completedSets.includes('set_arcane');
   const ascensionDmgMult = 1 + profile.ascension_level * 0.2;
 
-  const maxHp = heroClassDef.baseHp + profile.stat_endurance * 18 + (auraDef?.bonusHp ?? 0);
-  const startingShield = (profile.hero_class === 'Tank' ? 20 : 0) + (auraDef?.bonusShield ?? 0);
+  const maxHp =
+    heroClassDef.baseHp +
+    profile.stat_endurance * 18 +
+    (auraDef?.bonusHp ?? 0) +
+    (hasAegisSet ? 15 : 0);
+  const startingShield =
+    (profile.hero_class === 'Tank' ? 20 : 0) +
+    (auraDef?.bonusShield ?? 0) +
+    (hasAegisSet ? 10 : 0) +
+    (isEndless && profile.equipped_starting_relic === 'room_shield' ? 25 : 0);
   const baseDamage = Math.round(
     (heroClassDef.baseDamage +
       profile.stat_speed * 3 +
@@ -87,11 +103,15 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       (weaponDef?.bonusDamage ?? 0) +
       profile.weapon_upgrade_level * 6 +
       (auraDef?.bonusDamage ?? 0)) *
-      ascensionDmgMult
+      ascensionDmgMult *
+      (hasBladeSet ? 1.05 : 1)
   );
   const critMult = heroClassDef.critMultiplier + (weaponDef?.bonusCrit ?? 0);
-  const spellChargeBase = heroClassDef.spellChargePerWord + (auraDef?.bonusSpellCharge ?? 0);
-  const timerBonusSec = (profile.camp_tower_level - 1) * 0.22;
+  const spellChargeBase = Math.round(
+    (heroClassDef.spellChargePerWord + (auraDef?.bonusSpellCharge ?? 0)) *
+      (hasArcaneSet ? 1.1 : 1)
+  );
+  const timerBonusSec = (profile.camp_tower_level - 1) * 0.22 + (hasArcaneSet ? 0.5 : 0);
 
   // Mastery tier & modifiers
   const tierDef = MASTERY_TIERS[(config.masteryTier ?? 1) - 1] ?? MASTERY_TIERS[0];
@@ -137,8 +157,14 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const bossEnragedRef = useRef(false);
   const pausedRef = useRef(false);
   const overdriveRef = useRef(false);
+  const initialRelicCounts = useMemo<Record<string, number>>(
+    () => (profile.equipped_starting_relic ? { [profile.equipped_starting_relic]: 1 } : {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
   const wordsRef = useRef<WordChip[]>([]);
-  const relicCountsRef = useRef<Record<string, number>>({});
+  const relicCountsRef = useRef<Record<string, number>>(initialRelicCounts);
+  const newlyDiscoveredRelicsRef = useRef<RelicEffectKey[]>([]);
   const killsRef = useRef<Record<string, number>>({});
   const phoenixUsedRef = useRef(false);
   const endlessFloorRewardsRef = useRef({ xp: 0, gold: 0, ink: 0 });
@@ -155,7 +181,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const [paused, setPaused] = useState(false);
 
   const [spellCharge, setSpellCharge] = useState(0);
-  const [relicCounts, setRelicCounts] = useState<Record<string, number>>({});
+  const [relicCounts, setRelicCounts] = useState<Record<string, number>>(initialRelicCounts);
   const [relicDraft, setRelicDraft] = useState<RelicEffectKey[] | null>(null);
 
   const getRelicStacks = useCallback(
@@ -391,6 +417,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setSummary({
         ...res,
         totalDamageDealt: isWorldBoss ? totalDamageRef.current : undefined,
+        newlyDiscoveredRelics:
+          newlyDiscoveredRelicsRef.current.length > 0
+            ? [...newlyDiscoveredRelicsRef.current]
+            : undefined,
       });
     },
     [
@@ -669,6 +699,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
   const pickRelic = (relicId: RelicEffectKey) => {
     soundEngine.playLevelUp();
+    const isNew = (profile.discovered_relics[relicId] ?? 0) === 0;
+    if (isNew && !newlyDiscoveredRelicsRef.current.includes(relicId)) {
+      newlyDiscoveredRelicsRef.current.push(relicId);
+    }
+    void recordRelicDiscovery(relicId);
     const nextCounts = {
       ...relicCountsRef.current,
       [relicId]: (relicCountsRef.current[relicId] ?? 0) + 1,
@@ -1323,12 +1358,18 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
               {relicDraft.map((rk) => {
                 const r = RELICS[rk];
                 const curStacks = relicCounts[rk] ?? 0;
+                const isNewRelic = (profile.discovered_relics[rk] ?? 0) === 0;
                 return (
                   <button
                     key={rk}
                     onClick={() => pickRelic(rk)}
-                    className={`rpg-card rpg-card-interactive flex flex-col items-center gap-2.5 border p-4 text-center ${rarityBorder(r.rarity)}`}
+                    className={`rpg-card rpg-card-interactive relative flex flex-col items-center gap-2.5 border p-4 text-center ${rarityBorder(r.rarity)}`}
                   >
+                    {isNewRelic && (
+                      <span className="absolute top-2 right-2 rounded-[3px] border border-[#f0c869]/60 bg-[#d9a441] px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-[#141008] uppercase">
+                        {lang === 'fr' ? 'Nouveau' : 'New'}
+                      </span>
+                    )}
                     <div
                       className="flex h-11 w-11 items-center justify-center rounded-[5px] border border-[#d9a441]/30 bg-[#121017]"
                       style={{ color: r.color }}
@@ -1461,6 +1502,25 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 <Sparkles className="h-3.5 w-3.5" />
                 {lang === 'fr' ? 'Butin :' : 'Loot:'}{' '}
                 {getShopItem(summary.lootItemKey)?.name[lang] ?? summary.lootItemKey}
+              </div>
+            )}
+
+            {summary.newlyDiscoveredRelics && summary.newlyDiscoveredRelics.length > 0 && (
+              <div className="mt-2.5 rounded-[4px] border border-[#8b6fd6]/45 bg-[#1f1930]/80 px-3 py-2 text-xs">
+                <div className="text-[10px] font-bold tracking-[0.16em] text-[#b197fc] uppercase">
+                  {lang === 'fr' ? 'Nouvelles reliques découvertes' : 'New Relics Discovered'}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+                  {summary.newlyDiscoveredRelics.map((rk) => (
+                    <span
+                      key={rk}
+                      className="rounded-[3px] border border-[#d9a441]/35 bg-[#121017] px-2 py-0.5 text-[11px] font-semibold"
+                      style={{ color: RELICS[rk].color }}
+                    >
+                      {RELICS[rk].name[lang]}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 

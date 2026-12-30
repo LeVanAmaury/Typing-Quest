@@ -3,19 +3,28 @@ import {
   ArrowUpCircle,
   BookOpen,
   Calendar,
+  Check,
   Coins,
   Compass,
   Crown,
   Flame,
+  Gift,
   Hammer,
   Layers,
   Sparkles,
   TowerControl,
+  Trophy,
   X,
 } from 'lucide-react';
-import { BUILDINGS, getBuildingUpgradeCost, getDailyRunConfig } from '../../data/gameData';
+import {
+  DAILY_CHECKIN_REWARDS,
+  BUILDINGS,
+  RELICS,
+  getBuildingUpgradeCost,
+  getDailyRunConfig,
+} from '../../data/gameData';
 import { useGameStore } from '../../hooks/useGameStore';
-import type { BuildingId, ViewId } from '../../types/game';
+import type { BuildingId, RelicEffectKey, ViewId } from '../../types/game';
 import { SanctuaryScene } from '../three/SanctuaryScene';
 
 interface SanctuaryOverlayProps {
@@ -24,13 +33,30 @@ interface SanctuaryOverlayProps {
 }
 
 export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayProps) {
-  const { profile, campPending, claimCampResources, upgradeBuilding } = useGameStore();
+  const {
+    profile,
+    campPending,
+    canClaimDailyCheckin,
+    claimCampResources,
+    claimDailyCheckin,
+    upgradeBuilding,
+  } = useGameStore();
   const lang = profile.preferred_lang;
   const [campOpen, setCampOpen] = useState(false);
+  const [ritualOpen, setRitualOpen] = useState(false);
+  const [lastUnlockedRelic, setLastUnlockedRelic] = useState<RelicEffectKey | null>(null);
   const [highlighted, setHighlighted] = useState<BuildingId | null>(null);
   const daily = getDailyRunConfig();
 
   const hasClaimable = campPending.gold > 0 || campPending.ink > 0;
+  const nextCheckinDay = profile.checkin_day >= 7 ? 1 : profile.checkin_day + 1;
+
+  const handleClaimRitual = async () => {
+    const res = await claimDailyCheckin();
+    if (res?.unlockedRelic) {
+      setLastUnlockedRelic(res.unlockedRelic);
+    }
+  };
 
   const buildingLevel = (id: BuildingId) =>
     id === 'forge'
@@ -101,6 +127,25 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
               {daily.biome.name[lang].split(' ')[0]}
             </span>
           </button>
+
+          <button
+            onClick={() => setRitualOpen(true)}
+            className="rpg-btn-ghost mt-2 flex w-full items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-semibold"
+          >
+            <span className="flex items-center gap-1.5">
+              <Gift className="h-3.5 w-3.5 text-[#d9a441]" />
+              {lang === 'fr' ? 'Rituel 7 jours' : '7-Day Ritual'}
+            </span>
+            {canClaimDailyCheckin ? (
+              <span className="rounded-[3px] bg-[#d9a441] px-1.5 py-0.5 font-mono-game text-[9px] font-bold text-[#141008]">
+                J{nextCheckinDay}
+              </span>
+            ) : (
+              <span className="font-mono-game text-[10px] text-[#5bc496]">
+                {profile.checkin_day}/7
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
@@ -134,6 +179,14 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
           >
             <Crown className="h-3.5 w-3.5 text-[#b197fc]" />
             <span>{lang === 'fr' ? 'Titan' : 'Titan'}</span>
+          </button>
+
+          <button
+            onClick={() => onNavigate('leaderboard')}
+            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+          >
+            <Trophy className="h-3.5 w-3.5 text-[#f0c869]" />
+            <span>{lang === 'fr' ? 'Panthéon' : 'Pantheon'}</span>
           </button>
 
           <button
@@ -260,6 +313,105 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
           </p>
           </div>
         </aside>
+      )}
+
+      {/* 7-Day Daily Check-In Ritual Modal */}
+      {ritualOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0c10]/82 p-4 backdrop-blur-sm">
+          <div className="rpg-frame rpg-frame-ornate animate-pop-in w-full max-w-xl p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-bold tracking-[0.22em] text-[#d9a441] uppercase">
+                  {lang === 'fr' ? 'Calendrier de Connexion' : 'Daily Check-In'}
+                </div>
+                <h2 className="font-fantasy mt-0.5 text-2xl font-bold text-[#efe9dc]">
+                  {lang === 'fr' ? 'Rituel des 7 Jours' : '7-Day Ritual'}
+                </h2>
+              </div>
+              <button
+                onClick={() => setRitualOpen(false)}
+                className="rounded-[4px] p-1 text-[#9d95a8] hover:bg-[#242030] hover:text-[#efe9dc]"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rpg-divider my-4" />
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {DAILY_CHECKIN_REWARDS.map((r) => {
+                const claimed = r.day <= profile.checkin_day;
+                const isToday = canClaimDailyCheckin && r.day === nextCheckinDay;
+                return (
+                  <div
+                    key={r.day}
+                    className={`rpg-card relative flex flex-col justify-between p-3 text-center ${
+                      r.guaranteedRelic ? 'col-span-2 sm:col-span-2 border-[#d9a441]/55 bg-[#231d14]' : ''
+                    } ${isToday ? 'ring-1 ring-[#f0c869] bg-[#2a2216]' : ''} ${
+                      claimed ? 'opacity-75' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase">
+                      <span className={r.guaranteedRelic ? 'text-[#f0c869]' : 'text-[#9d95a8]'}>
+                        {lang === 'fr' ? `Jour ${r.day}` : `Day ${r.day}`}
+                      </span>
+                      {claimed && <Check className="h-3.5 w-3.5 text-[#5bc496]" />}
+                    </div>
+                    <div className="my-2">
+                      {r.guaranteedRelic ? (
+                        <Sparkles className="mx-auto h-6 w-6 text-[#f0c869]" />
+                      ) : (
+                        <Gift className="mx-auto h-5 w-5 text-[#d9a441]" />
+                      )}
+                      <div className="mt-1 text-[11px] font-bold text-[#efe9dc]">
+                        {r.label[lang]}
+                      </div>
+                    </div>
+                    <div className="space-y-0.5 font-mono-game text-[10px]">
+                      <div className="text-[#f0c869]">+{r.gold}g · +{r.ink}i</div>
+                      {r.xp > 0 && <div className="text-[#7cb8e8]">+{r.xp} XP</div>}
+                      {r.guaranteedRelic && (
+                        <div className="font-sans text-[10px] font-bold text-[#b197fc]">
+                          {lang === 'fr' ? '1 Relique garantie' : '1 Guaranteed Relic'}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {lastUnlockedRelic && (
+              <div className="mt-4 rounded-[4px] border border-[#8b6fd6]/55 bg-[#1f1930] p-3 text-center text-xs">
+                <div className="text-[10px] font-bold tracking-[0.18em] text-[#b197fc] uppercase">
+                  {lang === 'fr' ? 'Coffre ouvert !' : 'Chest Opened!'}
+                </div>
+                <div
+                  className="font-fantasy mt-0.5 text-base font-bold"
+                  style={{ color: RELICS[lastUnlockedRelic].color }}
+                >
+                  {RELICS[lastUnlockedRelic].name[lang]}
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={() => void handleClaimRitual()}
+              disabled={!canClaimDailyCheckin}
+              className="rpg-btn-gold mt-5 flex w-full items-center justify-center gap-2 py-3 text-xs font-bold tracking-wider uppercase"
+            >
+              <Gift className="h-4 w-4" />
+              {canClaimDailyCheckin
+                ? lang === 'fr'
+                  ? `Réclamer le Jour ${nextCheckinDay}`
+                  : `Claim Day ${nextCheckinDay}`
+                : lang === 'fr'
+                ? 'Récompense déjà réclamée aujourd’hui'
+                : 'Already claimed today'}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -10,12 +10,19 @@ import {
 import type { User } from '@supabase/supabase-js';
 import {
   ACHIEVEMENTS,
+  ALL_ENEMY_IDS,
   BUILDINGS,
+  DAILY_CHECKIN_REWARDS,
+  RELIC_KEYS,
+  RELICS,
   SHOP_ITEMS,
   TOWER_MILESTONES,
+  computeCollectionScore,
   getAscensionLevelRequirement,
   getBuildingUpgradeCost,
+  getCompletedRelicSets,
   getDailyQuests,
+  getDiscoveredRelicCount,
   getShopItem,
   getWeaponUpgradeCost,
   getWeeklyWorldBoss,
@@ -29,9 +36,12 @@ import type {
   BuildingId,
   EnemyId,
   GameMode,
+  GlobalLeaderboardCategory,
+  GlobalLeaderboardRow,
   HeroClass,
   Lang,
   Profile,
+  RelicEffectKey,
   RunHistoryEntry,
   RunSummary,
   UserProgressRow,
@@ -84,6 +94,11 @@ function createDefaultProfile(
     weapon_upgrade_level: 0,
     mastery_map: {},
     enemy_kills: {},
+    discovered_relics: {},
+    equipped_starting_relic: null,
+    collection_score: 0,
+    checkin_day: 0,
+    last_checkin_date: null,
   };
 }
 
@@ -97,6 +112,12 @@ function normalizeProfile(p: Partial<Profile> & { id: string; username: string }
     weapon_upgrade_level: p.weapon_upgrade_level ?? 0,
     mastery_map: p.mastery_map && typeof p.mastery_map === 'object' ? p.mastery_map : {},
     enemy_kills: p.enemy_kills && typeof p.enemy_kills === 'object' ? p.enemy_kills : {},
+    discovered_relics:
+      p.discovered_relics && typeof p.discovered_relics === 'object' ? p.discovered_relics : {},
+    equipped_starting_relic: p.equipped_starting_relic ?? null,
+    collection_score: p.collection_score ?? 0,
+    checkin_day: p.checkin_day ?? 0,
+    last_checkin_date: p.last_checkin_date ?? null,
   };
 }
 
@@ -155,11 +176,15 @@ interface GameStoreValue {
   runHistory: RunHistoryEntry[];
   dailyLeaderboard: RunHistoryEntry[];
   endlessLeaderboard: RunHistoryEntry[];
+  globalLeaderboard: GlobalLeaderboardRow[];
+  isLeaderboardLoading: boolean;
   worldBossHits: WorldBossHit[];
   worldBossTotalDamage: number;
   myWorldBossDamage: number;
   todayWordsTyped: number;
   campPending: CampPending;
+  canClaimDailyCheckin: boolean;
+  claimableAchievementsCount: number;
   toast: string | null;
   showToast: (msg: string) => void;
   setLang: (lang: Lang) => Promise<void>;
@@ -175,14 +200,27 @@ interface GameStoreValue {
   upgradeStat: (stat: 'precision' | 'speed' | 'endurance' | 'focus') => Promise<void>;
   setHeroClass: (heroClass: HeroClass) => Promise<void>;
   claimCampResources: () => Promise<{ gold: number; ink: number }>;
+  claimDailyCheckin: () => Promise<{
+    day: number;
+    gold: number;
+    ink: number;
+    xp: number;
+    unlockedRelic: RelicEffectKey | null;
+  } | null>;
   upgradeBuilding: (buildingId: BuildingId) => Promise<boolean>;
   upgradeWeapon: () => Promise<boolean>;
   performAscension: () => Promise<boolean>;
   buyOrEquipItem: (itemKey: string) => Promise<void>;
+  recordRelicDiscovery: (relicId: RelicEffectKey) => Promise<boolean>;
+  equipStartingRelic: (relicId: RelicEffectKey | null) => Promise<void>;
   recordRunResult: (payload: CompleteRunPayload) => Promise<RunSummary>;
   recordWorldBossHit: (damage: number, wpm: number) => Promise<void>;
   refreshWorldBoss: () => Promise<void>;
   refreshEndlessLeaderboard: () => Promise<void>;
+  fetchGlobalLeaderboard: (
+    category: GlobalLeaderboardCategory,
+    heroClassFilter?: HeroClass | 'ALL'
+  ) => Promise<void>;
   claimWorldBossMilestone: (milestoneId: string) => Promise<boolean>;
   claimTowerMilestone: (floor: number) => Promise<boolean>;
   claimAchievement: (achievementId: string) => Promise<boolean>;
@@ -196,6 +234,7 @@ interface GameStoreValue {
   isTowerMilestoneClaimed: (floor: number) => boolean;
   getMasteryCleared: (key: string) => number;
   getEnemyKills: (enemyId: EnemyId) => number;
+  getAchievementProgress: (achievementId: string) => number;
 }
 
 const GameStoreContext = createContext<GameStoreValue | null>(null);
@@ -220,6 +259,8 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
   );
   const [dailyLeaderboard, setDailyLeaderboard] = useState<RunHistoryEntry[]>([]);
   const [endlessLeaderboard, setEndlessLeaderboard] = useState<RunHistoryEntry[]>([]);
+  const [globalLeaderboard, setGlobalLeaderboard] = useState<GlobalLeaderboardRow[]>([]);
+  const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
   const [worldBossHits, setWorldBossHits] = useState<WorldBossHit[]>(() =>
     readLocal<WorldBossHit[]>(GUEST_WB_HITS_KEY, []).filter(
       (h) => h.week_key === getCurrentWeekKey()
@@ -314,6 +355,90 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       .slice(0, 12);
     setEndlessLeaderboard(localEndless);
   }, []);
+
+  const fetchGlobalLeaderboard = useCallback(
+    async (category: GlobalLeaderboardCategory, heroClassFilter: HeroClass | 'ALL' = 'ALL') => {
+      setIsLeaderboardLoading(true);
+      try {
+        if (supabase) {
+          let query = supabase
+            .from('profiles')
+            .select(
+              'id, username, hero_class, level, ascension_level, best_wpm, best_tower_floor, streak_days, total_words_typed, equipped_title, discovered_relics, collection_score'
+            );
+          if (heroClassFilter !== 'ALL') {
+            query = query.eq('hero_class', heroClassFilter);
+          }
+          if (category === 'wpm') {
+            query = query.order('best_wpm', { ascending: false }).order('level', { ascending: false });
+          } else if (category === 'tower') {
+            query = query
+              .order('best_tower_floor', { ascending: false })
+              .order('best_wpm', { ascending: false });
+          } else if (category === 'prestige') {
+            query = query
+              .order('ascension_level', { ascending: false })
+              .order('level', { ascending: false })
+              .order('xp', { ascending: false });
+          } else if (category === 'collection') {
+            query = query
+              .order('collection_score', { ascending: false })
+              .order('level', { ascending: false });
+          } else {
+            query = query
+              .order('streak_days', { ascending: false })
+              .order('total_words_typed', { ascending: false });
+          }
+          const { data } = await query.limit(50);
+          if (data) {
+            setGlobalLeaderboard(
+              (data as Partial<GlobalLeaderboardRow>[]).map((row) => ({
+                id: row.id ?? '',
+                username: row.username ?? 'Hero',
+                hero_class: (row.hero_class as HeroClass) ?? 'Berserker',
+                level: row.level ?? 1,
+                ascension_level: row.ascension_level ?? 0,
+                best_wpm: row.best_wpm ?? 0,
+                best_tower_floor: row.best_tower_floor ?? 0,
+                streak_days: row.streak_days ?? 0,
+                total_words_typed: row.total_words_typed ?? 0,
+                equipped_title: row.equipped_title ?? null,
+                discovered_relics:
+                  row.discovered_relics && typeof row.discovered_relics === 'object'
+                    ? row.discovered_relics
+                    : {},
+                collection_score: row.collection_score ?? 0,
+              }))
+            );
+            return;
+          }
+        }
+        if (heroClassFilter === 'ALL' || profile.hero_class === heroClassFilter) {
+          setGlobalLeaderboard([
+            {
+              id: profile.id,
+              username: profile.username,
+              hero_class: profile.hero_class,
+              level: profile.level,
+              ascension_level: profile.ascension_level,
+              best_wpm: profile.best_wpm,
+              best_tower_floor: profile.best_tower_floor,
+              streak_days: profile.streak_days,
+              total_words_typed: profile.total_words_typed,
+              equipped_title: profile.equipped_title,
+              discovered_relics: profile.discovered_relics,
+              collection_score: profile.collection_score,
+            },
+          ]);
+        } else {
+          setGlobalLeaderboard([]);
+        }
+      } finally {
+        setIsLeaderboardLoading(false);
+      }
+    },
+    [profile]
+  );
 
   const loadAuthenticatedUserData = useCallback(async (authUser: User) => {
     if (!supabase) return;
@@ -487,6 +612,34 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     },
     [user]
   );
+
+  const calcCollectionScore = useCallback(
+    (overrides?: {
+      discoveredRelics?: Record<string, number>;
+      claimedAchievements?: number;
+      enemyKills?: Record<string, number>;
+      masteryMap?: Record<string, number>;
+      inv?: string[];
+    }) => {
+      const invList = overrides?.inv ?? inventory;
+      const ownedNonFreeItems = invList.filter((k) => !FREE_ITEM_KEYS.includes(k)).length;
+      const claimedAchievements =
+        overrides?.claimedAchievements ??
+        progress.filter(
+          (p) => p.progress_type === 'achievement' && !p.target_key.startsWith('tower_ms_')
+        ).length;
+      return computeCollectionScore({
+        discoveredRelics: overrides?.discoveredRelics ?? profile.discovered_relics,
+        claimedAchievements,
+        enemyKills: overrides?.enemyKills ?? profile.enemy_kills,
+        masteryMap: overrides?.masteryMap ?? profile.mastery_map,
+        ownedNonFreeItems,
+      });
+    },
+    [inventory, profile.discovered_relics, profile.enemy_kills, profile.mastery_map, progress]
+  );
+
+  const canClaimDailyCheckin = profile.last_checkin_date !== getTodayDateKey();
 
   const campPending = useMemo<CampPending>(() => {
     void tick;
@@ -726,6 +879,113 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     [inventory, user]
   );
 
+  const recordRelicDiscovery = useCallback(
+    async (relicId: RelicEffectKey): Promise<boolean> => {
+      const prevCount = profile.discovered_relics[relicId] ?? 0;
+      const isNew = prevCount === 0;
+      const nextDiscovered = {
+        ...profile.discovered_relics,
+        [relicId]: prevCount + 1,
+      };
+      const nextScore = calcCollectionScore({ discoveredRelics: nextDiscovered });
+      await persistProfilePatch({
+        discovered_relics: nextDiscovered,
+        collection_score: nextScore,
+      });
+      if (isNew) {
+        const relic = RELICS[relicId];
+        showToast(
+          profile.preferred_lang === 'fr'
+            ? `Nouvelle relique : ${relic.name.fr}`
+            : `New relic discovered: ${relic.name.en}`
+        );
+      }
+      return isNew;
+    },
+    [calcCollectionScore, persistProfilePatch, profile.discovered_relics, profile.preferred_lang, showToast]
+  );
+
+  const equipStartingRelic = useCallback(
+    async (relicId: RelicEffectKey | null) => {
+      if (relicId !== null && (profile.discovered_relics[relicId] ?? 0) <= 0) return;
+      await persistProfilePatch({ equipped_starting_relic: relicId });
+      soundEngine.playKeystroke(12);
+      if (relicId) {
+        showToast(
+          profile.preferred_lang === 'fr'
+            ? `Relique de départ : ${RELICS[relicId].name.fr}`
+            : `Starting relic: ${RELICS[relicId].name.en}`
+        );
+      } else {
+        showToast(
+          profile.preferred_lang === 'fr'
+            ? 'Relique de départ retirée.'
+            : 'Starting relic unequipped.'
+        );
+      }
+    },
+    [persistProfilePatch, profile.discovered_relics, profile.preferred_lang, showToast]
+  );
+
+  const claimDailyCheckin = useCallback(async () => {
+    const today = getTodayDateKey();
+    if (profile.last_checkin_date === today) return null;
+    const nextDay = profile.checkin_day >= 7 ? 1 : profile.checkin_day + 1;
+    const reward = DAILY_CHECKIN_REWARDS[nextDay - 1] ?? DAILY_CHECKIN_REWARDS[0];
+
+    let unlockedRelic: RelicEffectKey | null = null;
+    let nextDiscovered = { ...profile.discovered_relics };
+    let bonusInk = 0;
+
+    if (reward.guaranteedRelic) {
+      const undiscovered = RELIC_KEYS.filter((k) => (nextDiscovered[k] ?? 0) === 0);
+      if (undiscovered.length > 0) {
+        unlockedRelic = undiscovered[Math.floor(Math.random() * undiscovered.length)];
+        nextDiscovered[unlockedRelic] = 1;
+      } else {
+        bonusInk = 300;
+      }
+    }
+
+    let nextXp = profile.xp + reward.xp;
+    let nextLevel = profile.level;
+    let nextPoints = profile.skill_points;
+    while (nextXp >= getXpForNextLevel(nextLevel)) {
+      nextXp -= getXpForNextLevel(nextLevel);
+      nextLevel += 1;
+      nextPoints += 1;
+    }
+
+    const totalInk = reward.ink + bonusInk;
+    const nextScore = calcCollectionScore({ discoveredRelics: nextDiscovered });
+    await persistProfilePatch({
+      checkin_day: nextDay,
+      last_checkin_date: today,
+      gold: profile.gold + reward.gold,
+      ink_shards: profile.ink_shards + totalInk,
+      xp: nextXp,
+      level: nextLevel,
+      skill_points: nextPoints,
+      discovered_relics: nextDiscovered,
+      collection_score: nextScore,
+    });
+    soundEngine.playLevelUp();
+    if (unlockedRelic) {
+      showToast(
+        profile.preferred_lang === 'fr'
+          ? `Jour 7 ! Relique débloquée : ${RELICS[unlockedRelic].name.fr}`
+          : `Day 7! Unlocked relic: ${RELICS[unlockedRelic].name.en}`
+      );
+    } else {
+      showToast(
+        profile.preferred_lang === 'fr'
+          ? `Rituel Jour ${nextDay} : +${reward.gold} Or • +${totalInk} Encre`
+          : `Day ${nextDay} Ritual: +${reward.gold} Gold • +${totalInk} Ink`
+      );
+    }
+    return { day: nextDay, gold: reward.gold, ink: totalInk, xp: reward.xp, unlockedRelic };
+  }, [calcCollectionScore, persistProfilePatch, profile, showToast]);
+
   const buyOrEquipItem = useCallback(
     async (itemKey: string) => {
       const item = getShopItem(itemKey);
@@ -816,18 +1076,22 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       const today = getTodayDateKey();
       const yesterday = getYesterdayDateKey();
 
-      // Apply Library XP bonus + Aura XP/Gold bonus + Ascension bonuses
+      // Apply Library XP bonus + Aura XP/Gold bonus + Ascension bonuses + Relic Set (Fortune)
       const auraDef = getShopItem(profile.equipped_aura);
+      const hasFortuneSet = getCompletedRelicSets(profile.discovered_relics).includes('set_fortune');
       const xpBonusMult =
         (1 + (profile.camp_library_level - 1) * 0.08) *
         (1 + (auraDef?.bonusXpMult ?? 0)) *
         (1 + profile.ascension_level * 0.25);
       const goldBonusMult =
-        (1 + (auraDef?.bonusGoldMult ?? 0)) * (1 + profile.ascension_level * 0.15);
+        (1 + (auraDef?.bonusGoldMult ?? 0)) *
+        (1 + profile.ascension_level * 0.15) *
+        (hasFortuneSet ? 1.12 : 1);
+      const inkBonusMult = hasFortuneSet ? 1.12 : 1;
 
       const finalXp = Math.round(payload.xpEarned * xpBonusMult);
       const finalGold = Math.round(payload.goldEarned * goldBonusMult);
-      const finalInk = payload.inkEarned;
+      const finalInk = Math.round(payload.inkEarned * inkBonusMult);
 
       let nextXp = profile.xp + finalXp;
       let nextLevel = profile.level;
@@ -854,8 +1118,10 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       }
 
       let lootItemKey: string | null = payload.lootItemKey ?? null;
+      let nextInv = inventory;
       if (lootItemKey && !inventory.includes(lootItemKey)) {
         await addInventoryItem(lootItemKey);
+        nextInv = Array.from(new Set([...inventory, lootItemKey]));
       } else {
         lootItemKey = null;
       }
@@ -867,6 +1133,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         if (unowned.length > 0) {
           const picked = unowned[Math.floor(Math.random() * unowned.length)];
           await addInventoryItem(picked.key);
+          nextInv = Array.from(new Set([...inventory, picked.key]));
           lootItemKey = picked.key;
         }
       }
@@ -893,6 +1160,12 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           ? Math.max(profile.best_tower_floor, payload.highestFloor)
           : profile.best_tower_floor;
 
+      const nextCollectionScore = calcCollectionScore({
+        masteryMap: nextMasteryMap,
+        enemyKills: nextKills,
+        inv: nextInv,
+      });
+
       const patch: Partial<Profile> = {
         xp: nextXp,
         level: nextLevel,
@@ -906,6 +1179,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         best_tower_floor: nextBestTower,
         mastery_map: nextMasteryMap,
         enemy_kills: nextKills,
+        collection_score: nextCollectionScore,
       };
       await persistProfilePatch(patch);
 
@@ -1002,6 +1276,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       addProgress,
       refreshDailyLeaderboard,
       refreshEndlessLeaderboard,
+      calcCollectionScore,
     ]
   );
 
@@ -1062,6 +1337,78 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
   const getEnemyKills = useCallback(
     (enemyId: EnemyId) => profile.enemy_kills[enemyId] ?? 0,
     [profile.enemy_kills]
+  );
+
+  const getAchievementProgress = useCallback(
+    (id: string): number => {
+      switch (id) {
+        case 'ach_first_win':
+          return runHistory.some((r) => r.victory && r.mode !== 'training') ? 1 : 0;
+        case 'ach_wpm_50':
+        case 'ach_wpm_80':
+        case 'ach_wpm_100':
+          return profile.best_wpm;
+        case 'ach_combo_20':
+          return runHistory.reduce((m, r) => Math.max(m, r.max_combo || 0), 0);
+        case 'ach_words_500':
+        case 'ach_words_2500':
+          return profile.total_words_typed;
+        case 'ach_golem_slayer':
+          return isBossDefeated('stone_golem') || getEnemyKills('stone_golem') > 0 ? 1 : 0;
+        case 'ach_dragon_slayer':
+          return isBossDefeated('obsidian_dragon') || getEnemyKills('obsidian_dragon') > 0 ? 1 : 0;
+        case 'ach_archon_slayer':
+          return isBossDefeated('frost_archon') || getEnemyKills('frost_archon') > 0 ? 1 : 0;
+        case 'ach_camp_architect':
+        case 'ach_camp_master':
+          return (
+            profile.camp_forge_level +
+            profile.camp_library_level +
+            profile.camp_tower_level
+          );
+        case 'ach_daily_streak_3':
+        case 'ach_daily_streak_7':
+          return profile.streak_days;
+        case 'ach_titan_hunter': {
+          const myId = user?.id ?? 'guest';
+          return worldBossHits
+            .filter((h) => h.user_id === myId)
+            .reduce((sum, h) => sum + (h.damage || 0), 0);
+        }
+        case 'ach_tower_10':
+        case 'ach_tower_25':
+          return profile.best_tower_floor;
+        case 'ach_forge_5':
+          return profile.weapon_upgrade_level;
+        case 'ach_mastery_3':
+        case 'ach_mastery_5':
+          return Math.max(0, ...Object.values(profile.mastery_map ?? {}));
+        case 'ach_first_ascension':
+          return profile.ascension_level;
+        case 'ach_relics_5':
+        case 'ach_relics_12':
+        case 'ach_relics_20':
+          return getDiscoveredRelicCount(profile.discovered_relics);
+        case 'ach_relic_set_1':
+        case 'ach_relic_set_4':
+          return getCompletedRelicSets(profile.discovered_relics).length;
+        case 'ach_bestiary_all':
+          return ALL_ENEMY_IDS.filter((eid) => (profile.enemy_kills[eid] ?? 0) > 0).length;
+        case 'ach_collector_gear_10':
+          return inventory.filter((k) => !FREE_ITEM_KEYS.includes(k)).length;
+        default:
+          return 0;
+      }
+    },
+    [getEnemyKills, inventory, isBossDefeated, profile, runHistory, user, worldBossHits]
+  );
+
+  const claimableAchievementsCount = useMemo(
+    () =>
+      ACHIEVEMENTS.filter(
+        (ach) => !isAchievementClaimed(ach.id) && getAchievementProgress(ach.id) >= ach.target
+      ).length,
+    [getAchievementProgress, isAchievementClaimed]
   );
 
   const worldBossTotalDamage = useMemo(
@@ -1164,20 +1511,47 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         nextPoints += 1;
       }
       await addProgress('achievement', achievementId, profile.best_wpm, today);
+      let nextInv = inventory;
+      if (ach.lootItemKey && !inventory.includes(ach.lootItemKey)) {
+        await addInventoryItem(ach.lootItemKey);
+        nextInv = Array.from(new Set([...inventory, ach.lootItemKey]));
+      }
+      const nextClaimedCount =
+        progress.filter(
+          (p) => p.progress_type === 'achievement' && !p.target_key.startsWith('tower_ms_')
+        ).length + 1;
+      const nextScore = calcCollectionScore({
+        claimedAchievements: nextClaimedCount,
+        inv: nextInv,
+      });
       await persistProfilePatch({
         xp: nextXp,
         level: nextLevel,
         skill_points: nextPoints,
         gold: profile.gold + ach.rewardGold,
         ink_shards: profile.ink_shards + ach.rewardInk,
+        collection_score: nextScore,
       });
       soundEngine.playLevelUp();
+      const lootName = ach.lootItemKey ? getShopItem(ach.lootItemKey)?.name[profile.preferred_lang] : null;
       showToast(
-        `${ach.name[profile.preferred_lang]} : +${ach.rewardGold} Or • +${ach.rewardInk} Encre`
+        lootName
+          ? `${ach.name[profile.preferred_lang]} : +${ach.rewardGold} Or • ${lootName}`
+          : `${ach.name[profile.preferred_lang]} : +${ach.rewardGold} Or • +${ach.rewardInk} Encre`
       );
       return true;
     },
-    [addProgress, isAchievementClaimed, persistProfilePatch, profile, showToast]
+    [
+      addInventoryItem,
+      addProgress,
+      calcCollectionScore,
+      inventory,
+      isAchievementClaimed,
+      persistProfilePatch,
+      profile,
+      progress,
+      showToast,
+    ]
   );
 
   const claimTowerMilestone = useCallback(
@@ -1257,11 +1631,15 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     runHistory,
     dailyLeaderboard,
     endlessLeaderboard,
+    globalLeaderboard,
+    isLeaderboardLoading,
     worldBossHits,
     worldBossTotalDamage,
     myWorldBossDamage,
     todayWordsTyped,
     campPending,
+    canClaimDailyCheckin,
+    claimableAchievementsCount,
     toast,
     showToast,
     setLang,
@@ -1272,14 +1650,18 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     upgradeStat,
     setHeroClass,
     claimCampResources,
+    claimDailyCheckin,
     upgradeBuilding,
     upgradeWeapon,
     performAscension,
     buyOrEquipItem,
+    recordRelicDiscovery,
+    equipStartingRelic,
     recordRunResult,
     recordWorldBossHit,
     refreshWorldBoss,
     refreshEndlessLeaderboard,
+    fetchGlobalLeaderboard,
     claimWorldBossMilestone,
     claimTowerMilestone,
     claimAchievement,
@@ -1293,6 +1675,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     isTowerMilestoneClaimed,
     getMasteryCleared,
     getEnemyKills,
+    getAchievementProgress,
   };
 
   return <GameStoreContext.Provider value={value}>{children}</GameStoreContext.Provider>;

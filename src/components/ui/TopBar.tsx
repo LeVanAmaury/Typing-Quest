@@ -16,7 +16,14 @@ import { UI_TEXT, getXpForNextLevel } from '../../data/gameData';
 import { useGameStore } from '../../hooks/useGameStore';
 import type { ViewId } from '../../types/game';
 
-const ADVENTURE_VIEWS: ViewId[] = ['daily', 'expeditions', 'bosses', 'tower', 'world_boss'];
+const ADVENTURE_VIEWS: ViewId[] = [
+  'daily',
+  'expeditions',
+  'bosses',
+  'tower',
+  'world_boss',
+  'leaderboard',
+];
 
 interface TopBarProps {
   activeView: ViewId;
@@ -25,7 +32,15 @@ interface TopBarProps {
 }
 
 export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
-  const { profile, isGuest, campPending, setLang, toggleSound } = useGameStore();
+  const {
+    profile,
+    isGuest,
+    campPending,
+    canClaimDailyCheckin,
+    claimableAchievementsCount,
+    setLang,
+    toggleSound,
+  } = useGameStore();
   const lang = profile.preferred_lang;
   const t = UI_TEXT[lang];
   const xpNeeded = getXpForNextLevel(profile.level);
@@ -43,11 +58,23 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
     icon: typeof Home;
     badge?: boolean;
   }[] = [
-    { id: 'sanctuary', targetView: 'sanctuary', label: t.navSanctuary, icon: Home, badge: campPending.gold >= 15 },
+    {
+      id: 'sanctuary',
+      targetView: 'sanctuary',
+      label: t.navSanctuary,
+      icon: Home,
+      badge: campPending.gold >= 15 || canClaimDailyCheckin,
+    },
     { id: 'adventure', targetView: 'daily', label: t.navAdventure, icon: Compass },
     { id: 'quests', targetView: 'quests', label: t.navQuests, icon: BookOpen },
     { id: 'training', targetView: 'training', label: t.navTraining, icon: Keyboard },
-    { id: 'hero', targetView: 'hero', label: t.navHero, icon: UserIcon, badge: profile.skill_points > 0 },
+    {
+      id: 'hero',
+      targetView: 'hero',
+      label: t.navHero,
+      icon: UserIcon,
+      badge: profile.skill_points > 0 || claimableAchievementsCount > 0,
+    },
   ];
 
   return (

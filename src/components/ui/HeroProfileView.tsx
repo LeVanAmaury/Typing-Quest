@@ -7,6 +7,7 @@ import {
   Coins,
   Gift,
   Hammer,
+  Lock,
   Plus,
   Shield,
   Sparkles,
@@ -20,9 +21,13 @@ import {
   CLASSES,
   ENEMIES,
   RELIC_KEYS,
+  RELIC_SETS,
   RELICS,
   SHOP_ITEMS,
   getAscensionLevelRequirement,
+  getCompletedRelicSets,
+  getDiscoveredRelicCount,
+  getShopItem,
   getWeaponUpgradeCost,
   getXpForNextLevel,
 } from '../../data/gameData';
@@ -37,17 +42,16 @@ export function HeroProfileView() {
   const {
     profile,
     inventory,
-    runHistory,
-    myWorldBossDamage,
     upgradeStat,
     setHeroClass,
     upgradeWeapon,
     performAscension,
     buyOrEquipItem,
+    equipStartingRelic,
     claimAchievement,
-    isBossDefeated,
     isAchievementClaimed,
     getEnemyKills,
+    getAchievementProgress,
   } = useGameStore();
   const lang = profile.preferred_lang;
   const [sheetTab, setSheetTab] = useState<SheetTab>('stats');
@@ -64,7 +68,9 @@ export function HeroProfileView() {
 
   const ascReq = getAscensionLevelRequirement(profile.ascension_level);
   const canAscend = profile.level >= ascReq;
-  const highestMastery = Math.max(0, ...Object.values(profile.mastery_map ?? {}));
+  const discoveredCount = getDiscoveredRelicCount(profile.discovered_relics ?? {});
+  const completedSets = getCompletedRelicSets(profile.discovered_relics ?? {});
+  const bestiaryDiscoveredCount = ALL_ENEMY_IDS.filter((eid) => getEnemyKills(eid) > 0).length;
 
   const stats: {
     key: 'precision' | 'speed' | 'endurance' | 'focus';
@@ -108,50 +114,8 @@ export function HeroProfileView() {
     return false;
   };
 
-  const getAchValue = (id: string) => {
-    switch (id) {
-      case 'ach_first_win':
-        return runHistory.some((r) => r.victory && r.mode !== 'training') ? 1 : 0;
-      case 'ach_wpm_50':
-      case 'ach_wpm_80':
-      case 'ach_wpm_100':
-        return profile.best_wpm;
-      case 'ach_combo_20':
-        return runHistory.reduce((m, r) => Math.max(m, r.max_combo || 0), 0);
-      case 'ach_words_500':
-      case 'ach_words_2500':
-        return profile.total_words_typed;
-      case 'ach_golem_slayer':
-        return isBossDefeated('stone_golem') || getEnemyKills('stone_golem') > 0 ? 1 : 0;
-      case 'ach_dragon_slayer':
-        return isBossDefeated('obsidian_dragon') || getEnemyKills('obsidian_dragon') > 0 ? 1 : 0;
-      case 'ach_archon_slayer':
-        return isBossDefeated('frost_archon') || getEnemyKills('frost_archon') > 0 ? 1 : 0;
-      case 'ach_camp_architect':
-      case 'ach_camp_master':
-        return (
-          profile.camp_forge_level +
-          profile.camp_library_level +
-          profile.camp_tower_level
-        );
-      case 'ach_daily_streak_3':
-        return profile.streak_days;
-      case 'ach_titan_hunter':
-        return myWorldBossDamage;
-      case 'ach_tower_10':
-      case 'ach_tower_25':
-        return profile.best_tower_floor;
-      case 'ach_forge_5':
-        return profile.weapon_upgrade_level;
-      case 'ach_mastery_3':
-      case 'ach_mastery_5':
-        return highestMastery;
-      case 'ach_first_ascension':
-        return profile.ascension_level;
-      default:
-        return 0;
-    }
-  };
+  const getRelicSetName = (relicId: string) =>
+    RELIC_SETS.find((s) => s.relics.includes(relicId as (typeof RELIC_KEYS)[number]))?.name[lang] ?? '';
 
   const sheetTabs: { id: SheetTab; label: string }[] = [
     { id: 'stats', label: lang === 'fr' ? 'Stats & Forge' : 'Stats & Forge' },
@@ -595,16 +559,19 @@ export function HeroProfileView() {
                       : 'border-[#ebe2d0]/10 bg-[#121017] text-[#9d95a8]'
                   }`}
                 >
-                  {lang === 'fr' ? `Reliques (${RELIC_KEYS.length})` : `Relics (${RELIC_KEYS.length})`}
+                  {lang === 'fr'
+                    ? `Reliquaire (${discoveredCount}/${RELIC_KEYS.length})`
+                    : `Reliquary (${discoveredCount}/${RELIC_KEYS.length})`}
                 </button>
               </div>
 
               {codexTab === 'achievements' && (
                 <div className="grid max-h-[520px] gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
                   {ACHIEVEMENTS.map((ach) => {
-                    const val = getAchValue(ach.id);
+                    const val = getAchievementProgress(ach.id);
                     const done = val >= ach.target;
                     const claimed = isAchievementClaimed(ach.id);
+                    const rewardItem = ach.lootItemKey ? getShopItem(ach.lootItemKey) : null;
 
                     return (
                       <div
@@ -619,6 +586,15 @@ export function HeroProfileView() {
                             {claimed && <CheckCircle2 className="h-3.5 w-3.5 text-[#5bc496]" />}
                           </div>
                           <p className="mt-0.5 text-[11px] text-[#9d95a8]">{ach.desc[lang]}</p>
+                          {rewardItem && (
+                            <div
+                              className="mt-1.5 inline-flex items-center gap-1 rounded-[3px] border border-[#d9a441]/30 bg-[#121017] px-2 py-0.5 text-[10px] font-semibold"
+                              style={{ color: rewardItem.color }}
+                            >
+                              <Sparkles className="h-2.5 w-2.5" />
+                              {rewardItem.name[lang]}
+                            </div>
+                          )}
                           <div className="mt-2 flex items-center gap-2">
                             <div className="flex-1">
                               <SegmentedBar
@@ -659,51 +635,212 @@ export function HeroProfileView() {
               )}
 
               {codexTab === 'bestiary' && (
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {ALL_ENEMY_IDS.map((eid) => {
-                    const e = ENEMIES[eid];
-                    const kills = getEnemyKills(eid);
-                    const biome = BIOMES[e.biome];
-                    return (
-                      <div key={eid} className="rpg-card p-3.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-fantasy text-sm font-bold text-[#efe9dc]">
-                            {e.name[lang]}
-                          </span>
-                          <span className="rounded-[3px] border border-[#d9a441]/30 bg-[#121017] px-2 py-0.5 font-mono-game text-[10px] font-bold text-[#f0c869]">
-                            {kills} {lang === 'fr' ? 'vaincu(s)' : 'kills'}
-                          </span>
+                <div className="space-y-3">
+                  <div className="rpg-card flex items-center justify-between px-3.5 py-2.5 text-xs">
+                    <span className="font-semibold text-[#efe9dc]">
+                      {lang === 'fr' ? 'Créatures vaincues' : 'Creatures Defeated'}
+                    </span>
+                    <span className="font-mono-game font-bold text-[#e06c75]">
+                      {bestiaryDiscoveredCount} / {ALL_ENEMY_IDS.length}
+                    </span>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {ALL_ENEMY_IDS.map((eid) => {
+                      const e = ENEMIES[eid];
+                      const kills = getEnemyKills(eid);
+                      const biome = BIOMES[e.biome];
+                      const discovered = kills > 0;
+                      return (
+                        <div
+                          key={eid}
+                          className={`rpg-card p-3.5 ${discovered ? '' : 'opacity-60'}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-fantasy text-sm font-bold text-[#efe9dc]">
+                              {discovered ? e.name[lang] : '???'}
+                            </span>
+                            <span className="rounded-[3px] border border-[#d9a441]/30 bg-[#121017] px-2 py-0.5 font-mono-game text-[10px] font-bold text-[#f0c869]">
+                              {kills} {lang === 'fr' ? 'vaincu(s)' : 'kills'}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex items-center justify-between text-[11px] text-[#9d95a8]">
+                            <span>{biome.name[lang]}</span>
+                            <span>
+                              {discovered ? `${e.baseHp} PV · ` : ''}
+                              {e.isBoss ? 'BOSS' : 'MOB'}
+                            </span>
+                          </div>
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-[11px] text-[#9d95a8]">
-                          <span>{biome.name[lang]}</span>
-                          <span>
-                            {e.baseHp} PV · {e.isBoss ? 'BOSS' : 'MOB'}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
               {codexTab === 'relics' && (
-                <div className="grid max-h-[520px] gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {RELIC_KEYS.map((rk) => {
-                    const r = RELICS[rk];
-                    return (
-                      <div key={rk} className="rpg-card p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold" style={{ color: r.color }}>
-                            {r.name[lang]}
-                          </span>
-                          <span className="text-[9px] font-bold tracking-wider text-[#9d95a8] uppercase">
-                            {r.rarity}
-                          </span>
+                <div className="space-y-4">
+                  {/* Reliquary Summary */}
+                  <div className="rpg-card space-y-2.5 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-fantasy font-bold text-[#efe9dc]">
+                        {lang === 'fr' ? 'Reliquaire' : 'Reliquary'}{' '}
+                        <span className="font-mono-game text-[#b197fc]">
+                          {discoveredCount} / {RELIC_KEYS.length}
+                        </span>
+                      </span>
+                      <span className="font-mono-game text-[11px] font-bold text-[#f0c869]">
+                        {lang === 'fr' ? 'Collection :' : 'Collection:'} {profile.collection_score} pts
+                      </span>
+                    </div>
+                    <SegmentedBar
+                      value={discoveredCount}
+                      max={RELIC_KEYS.length}
+                      fillClass="bg-gradient-to-r from-[#6c52b5] to-[#b197fc]"
+                      heightClass="h-2"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9d95a8]">
+                      <span>
+                        {lang === 'fr' ? 'Relique de départ :' : 'Starting relic:'}{' '}
+                        <strong className="text-[#f0c869]">
+                          {profile.equipped_starting_relic
+                            ? RELICS[profile.equipped_starting_relic].name[lang]
+                            : lang === 'fr'
+                            ? 'Aucune'
+                            : 'None'}
+                        </strong>
+                      </span>
+                      {profile.equipped_starting_relic && (
+                        <button
+                          onClick={() => void equipStartingRelic(null)}
+                          className="text-[10px] font-semibold text-[#9d95a8] underline hover:text-[#efe9dc]"
+                        >
+                          {lang === 'fr' ? 'Retirer' : 'Unequip'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 4 Relic Sets */}
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {RELIC_SETS.map((set) => {
+                      const foundInSet = set.relics.filter(
+                        (rk) => (profile.discovered_relics[rk] ?? 0) > 0
+                      ).length;
+                      const active = completedSets.includes(set.id);
+                      return (
+                        <div
+                          key={set.id}
+                          className={`rpg-card p-3 ${
+                            active ? 'border-[#3fa37a]/55 bg-[#16241f]/65' : ''
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="font-fantasy text-xs font-bold"
+                              style={{ color: set.color }}
+                            >
+                              {set.name[lang]}
+                            </span>
+                            {active ? (
+                              <span className="rounded-[3px] border border-[#3fa37a]/50 bg-[#3fa37a]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#79d4ac] uppercase">
+                                {lang === 'fr' ? 'Actif' : 'Active'}
+                              </span>
+                            ) : (
+                              <span className="font-mono-game text-[10px] text-[#9d95a8]">
+                                {foundInSet}/{set.relics.length}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 text-[10px] text-[#9d95a8]">{set.bonusLabel[lang]}</div>
+                          <div className="mt-2">
+                            <SegmentedBar
+                              value={foundInSet}
+                              max={set.relics.length}
+                              fillClass={
+                                active
+                                  ? 'bg-gradient-to-r from-[#2e8562] to-[#5bc496]'
+                                  : 'bg-gradient-to-r from-[#6c52b5] to-[#d9a441]'
+                              }
+                              heightClass="h-1.5"
+                            />
+                          </div>
                         </div>
-                        <p className="mt-1 text-[11px] text-[#9d95a8]">{r.desc[lang]}</p>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+
+                  {/* 20 Collectible Relics Grid */}
+                  <div className="grid max-h-[420px] gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {RELIC_KEYS.map((rk) => {
+                      const r = RELICS[rk];
+                      const count = profile.discovered_relics[rk] ?? 0;
+                      const unlocked = count > 0;
+                      const isEquippedStart = profile.equipped_starting_relic === rk;
+                      return (
+                        <div
+                          key={rk}
+                          className={`rpg-card flex flex-col justify-between p-3 ${
+                            isEquippedStart
+                              ? 'border-[#f0c869] bg-[#2a2216]/75'
+                              : unlocked
+                              ? ''
+                              : 'border-[#ebe2d0]/6 bg-[#100e14] opacity-70'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="flex items-center gap-1.5 text-xs font-bold"
+                                style={{ color: unlocked ? r.color : '#6d6678' }}
+                              >
+                                {!unlocked && <Lock className="h-3 w-3" />}
+                                {unlocked ? r.name[lang] : '???'}
+                              </span>
+                              <span className="font-mono-game text-[9px] font-bold tracking-wider text-[#9d95a8] uppercase">
+                                {unlocked ? `×${count} · ${r.rarity}` : r.rarity}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-[#9d95a8]">
+                              {unlocked
+                                ? r.desc[lang]
+                                : lang === 'fr'
+                                ? `Set : ${getRelicSetName(rk)} — découvrez-la en combat ou via le Coffre du Jour 7.`
+                                : `Set: ${getRelicSetName(rk)} — discover in combat or Day 7 Chest.`}
+                            </p>
+                          </div>
+
+                          {unlocked && (
+                            <div className="mt-2.5 flex items-center justify-between border-t border-[#ebe2d0]/8 pt-2">
+                              <span className="text-[10px] text-[#9d95a8]">
+                                {getRelicSetName(rk)}
+                              </span>
+                              <button
+                                onClick={() =>
+                                  void equipStartingRelic(isEquippedStart ? null : rk)
+                                }
+                                className={
+                                  isEquippedStart
+                                    ? 'inline-flex items-center gap-1 rounded-[3px] border border-[#f0c869]/60 bg-[#d9a441]/20 px-2 py-0.5 text-[10px] font-bold text-[#f0c869]'
+                                    : 'rpg-btn-ghost px-2 py-0.5 text-[10px] font-bold'
+                                }
+                              >
+                                {isEquippedStart ? (
+                                  <>
+                                    <Check className="h-2.5 w-2.5" />
+                                    {lang === 'fr' ? 'Active' : 'Active'}
+                                  </>
+                                ) : lang === 'fr' ? (
+                                  'Synchroniser'
+                                ) : (
+                                  'Attune'
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
