@@ -17,7 +17,7 @@ import {
   ENEMIES,
   getCoopClassKit,
 } from '../../data/gameData';
-import { SPELL_WORDS, WORDLISTS } from '../../data/wordlists';
+import { SPELL_WORDS, WORDLISTS, getDifficultyWordList } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import { coopRoomApi, openCoopSse } from '../../lib/coopSse';
 import { createSeededRng } from '../../lib/seededRandom';
@@ -39,6 +39,7 @@ interface WordChip {
   isSpell: boolean;
   isHeal?: boolean;
   isRevive?: boolean;
+  isCurse?: boolean;
   reviveTargetId?: string;
   slot: number;
   createdAt: number;
@@ -80,9 +81,9 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
 
   const wordStream = useMemo(() => {
     const rng = createSeededRng(config.seed);
-    const pool = WORDLISTS[lang][biome.wordPool] ?? WORDLISTS.fr.simple;
-    return Array.from({ length: 200 }, () => pool[Math.floor(rng() * pool.length)]);
-  }, [biome.wordPool, config.seed, lang]);
+    const pool = getDifficultyWordList(lang, biome.wordPool, diffDef.wordLevel);
+    return Array.from({ length: 220 }, () => pool[Math.floor(rng() * pool.length)]);
+  }, [biome.wordPool, config.seed, diffDef.wordLevel, lang]);
 
   const myHpRef = useRef(meInitial?.maxHp ?? myKit.maxHp);
   const myShieldRef = useRef(meInitial?.shield ?? myKit.initialShield);
@@ -369,7 +370,7 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
   const spawnWord = useCallback(() => {
     if (endedRef.current || !myAliveRef.current) return;
     setWordsSync((prev) => {
-      if (prev.length >= 4) return prev;
+      if (prev.length >= diffDef.maxWords) return prev;
       const used = new Set(prev.map((w) => w.slot));
       const free = [0, 1, 2, 3, 4].filter((s) => !used.has(s));
       const slot = free[Math.floor(Math.random() * free.length)] ?? 0;
@@ -389,6 +390,23 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
             slot,
             createdAt: Date.now(),
             durationMs: 7000,
+          },
+        ];
+      }
+
+      if (config.difficulty === 'mythic' && bossEnraged && Math.random() < 0.22) {
+        const curseList = WORDLISTS[lang].long_words;
+        const curseText = curseList[Math.floor(Math.random() * curseList.length)];
+        return [
+          ...prev,
+          {
+            id: wordSeqRef.current++,
+            text: curseText,
+            isSpell: false,
+            isCurse: true,
+            slot,
+            createdAt: Date.now(),
+            durationMs: 3400,
           },
         ];
       }
@@ -417,17 +435,30 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
           isHeal,
           slot,
           createdAt: Date.now(),
-          durationMs: bossEnraged ? 5200 : 6200,
+          durationMs: bossEnraged ? diffDef.enragedTimerMs : diffDef.timerMs,
         },
       ];
     });
-  }, [bossEnraged, config.myPeerId, lang, meInitial?.maxHp, myKit.maxHp, setWordsSync, wordStream]);
+  }, [
+    bossEnraged,
+    config.difficulty,
+    config.myPeerId,
+    diffDef.enragedTimerMs,
+    diffDef.maxWords,
+    diffDef.timerMs,
+    lang,
+    meInitial?.maxHp,
+    myKit.maxHp,
+    setWordsSync,
+    wordStream,
+  ]);
 
   // Spawner & clock
   useEffect(() => {
     if (summary) return;
     spawnWord();
-    const spawner = window.setInterval(spawnWord, bossEnraged ? 1800 : 2200);
+    const spawnMs = bossEnraged ? Math.round(diffDef.spawnMs * 0.84) : diffDef.spawnMs;
+    const spawner = window.setInterval(spawnWord, spawnMs);
     const clock = window.setInterval(() => {
       const now = Date.now();
       setNowMs(now);
@@ -447,14 +478,15 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
         setWordsSync((prev) => prev.filter((w) => now - w.createdAt < w.durationMs));
         setCombo(0);
         comboRef.current = 0;
-        applyBossDamageToMe(expired.length * 22);
+        const rawTotal = expired.reduce((s, w) => s + (w.isCurse ? 34 : 26), 0);
+        applyBossDamageToMe(rawTotal);
       }
     }, 100);
     return () => {
       window.clearInterval(spawner);
       window.clearInterval(clock);
     };
-  }, [applyBossDamageToMe, bossEnraged, finishRaid, setWordsSync, spawnWord, summary]);
+  }, [applyBossDamageToMe, bossEnraged, diffDef.spawnMs, finishRaid, setWordsSync, spawnWord, summary]);
 
   const castClassSpell = useCallback(() => {
     if (endedRef.current || !myAliveRef.current) return;
@@ -802,7 +834,9 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
               <div
                 key={chip.id}
                 className={`runic-plaque animate-pop-in absolute -translate-x-1/2 -translate-y-1/2 rounded-[5px] border px-4 py-2 ${
-                  chip.isRevive
+                  chip.isCurse
+                    ? 'animate-urgent border-[#c9444c] shadow-[0_0_24px_rgba(201,68,76,0.55)]'
+                    : chip.isRevive
                     ? 'animate-pulse border-[#5bc496] shadow-[0_0_24px_rgba(91,196,150,0.5)]'
                     : chip.isHeal
                     ? 'border-[#3fa37a]'
@@ -814,6 +848,12 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
                 }`}
                 style={{ top: pos.top, left: pos.left }}
               >
+                {chip.isCurse && (
+                  <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-bold tracking-[0.2em] text-[#e06c75] uppercase">
+                    <Skull className="h-2.5 w-2.5" />
+                    {lang === 'fr' ? 'Malédiction' : 'Curse'}
+                  </div>
+                )}
                 {chip.isRevive && (
                   <div className="mb-0.5 text-center text-[9px] font-bold tracking-[0.2em] text-[#5bc496] uppercase">
                     {lang === 'fr' ? 'Ranimer allié' : 'Revive Ally'}
@@ -836,7 +876,13 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
                 <div className="mt-1.5 h-[2px] w-full overflow-hidden bg-[#2b2636]">
                   <div
                     className={`h-full transition-all duration-100 ${
-                      teamFreeze ? 'bg-[#7cb8e8]' : chip.isRevive ? 'bg-[#5bc496]' : 'bg-[#d9a441]'
+                      teamFreeze
+                        ? 'bg-[#7cb8e8]'
+                        : chip.isCurse
+                        ? 'bg-[#c9444c]'
+                        : chip.isRevive
+                        ? 'bg-[#5bc496]'
+                        : 'bg-[#d9a441]'
                     }`}
                     style={{ width: `${remainingPct}%` }}
                   />

@@ -46,17 +46,17 @@ interface CoopRoomRow {
 }
 
 const BOSS_BASE_HP: Record<string, number> = {
-  stone_golem: 460,
-  number_lich: 560,
-  obsidian_dragon: 680,
-  frost_archon: 760,
-  ink_titan: 920,
+  stone_golem: 560,
+  number_lich: 680,
+  obsidian_dragon: 820,
+  frost_archon: 940,
+  ink_titan: 1120,
 };
 
 const DIFF_MULT: Record<string, number> = {
-  normal: 1.0,
-  heroic: 1.6,
-  mythic: 2.4,
+  normal: 1.2,
+  heroic: 1.95,
+  mythic: 2.95,
 };
 
 function cleanBossId(raw: unknown): string {

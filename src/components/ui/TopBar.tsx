@@ -39,6 +39,7 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
     isGuest,
     campPending,
     canClaimDailyCheckin,
+    canClaimWorldBossBounty,
     claimableAchievementsCount,
     setLang,
     toggleSound,
@@ -67,7 +68,13 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
       icon: Home,
       badge: campPending.gold >= 15 || canClaimDailyCheckin,
     },
-    { id: 'adventure', targetView: 'daily', label: t.navAdventure, icon: Compass },
+    {
+      id: 'adventure',
+      targetView: 'daily',
+      label: t.navAdventure,
+      icon: Compass,
+      badge: canClaimWorldBossBounty,
+    },
     { id: 'quests', targetView: 'quests', label: t.navQuests, icon: BookOpen },
     { id: 'training', targetView: 'training', label: t.navTraining, icon: Keyboard },
     {

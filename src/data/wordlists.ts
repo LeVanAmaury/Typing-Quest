@@ -170,3 +170,90 @@ export const SPELL_WORDS: Record<Lang, string[]> = {
     'nova', 'arcane', 'titan', 'vortex', 'verdict', 'solstice',
   ],
 };
+
+export const BOSS_EXTREME_WORDS: Record<Lang, string[]> = {
+  fr: [
+    'cataclysme!', "l'archimage", 'crépuscule:', 'inexpugnable', 'givre-éternel',
+    'foudre+99', 'chronomètre;', 'résurrection!', 'nécromancien', 'apocalypse...',
+    'stratagème?', "d'obsidienne", 'labyrinthique', 'phosphorescent', 'incantation!',
+    'bouclier[+5]', 'souveraineté', 'transcendance', 'ténèbres:100', 'flamme-noire',
+    "d'éternité", 'tempête-bleue!', 'impénétrable', 'métamorphose', 'constellation',
+    'éclair(x3)', 'grimoire:404', 'parchemin;', 'citadelle!', 'alchimiste',
+    'clairvoyance', 'vertigineux', "d'émeraude", 'malédiction!', 'runes[777]',
+    'sanctuaire:', 'vortex-astral', 'prophétie?', "l'enclume", 'épée-runique',
+    'archonte:v2', 'titan-encre!', 'crit+250%', 'ombre;noir', 'acier-trempé',
+    'brise-glace!', 'garde-feu:', 'renaissance.',
+  ],
+  en: [
+    'cataclysm!', "archmage's", 'twilight:', 'impenetrable', 'frost-eternal',
+    'thunder+99', 'chronometer;', 'resurrection!', 'necromancer', 'apocalypse...',
+    'stratagem?', "obsidian's", 'labyrinthine', 'phosphorescent', 'incantation!',
+    'shield[+5]', 'sovereignty', 'transcendence', 'darkness:100', 'black-flame',
+    "eternity's", 'blue-tempest!', 'unbreakable', 'metamorphosis', 'constellation',
+    'bolt(x3)', 'grimoire:404', 'parchment;', 'citadel!', 'alchemist',
+    'clairvoyance', 'vertiginous', "emerald's", 'malediction!', 'runes[777]',
+    'sanctuary:', 'astral-vortex', 'prophecy?', "anvil's", 'rune-blade',
+    'archon:v2', 'ink-titan!', 'crit+250%', 'shadow;void', 'tempered-steel',
+    'ice-breaker!', 'fire-guard:', 'ascension.',
+  ],
+};
+
+export type WordDifficultyLevel = 1 | 2 | 3 | 4 | 5;
+
+export function getDifficultyWordList(
+  lang: Lang,
+  basePool: WordPool,
+  level: WordDifficultyLevel
+): string[] {
+  const base = WORDLISTS[lang][basePool] ?? WORDLISTS[lang].simple;
+  const longs = WORDLISTS[lang].long_words;
+  const punct = WORDLISTS[lang].punctuation;
+  const nums = WORDLISTS[lang].numbers;
+  const code = WORDLISTS[lang].code;
+  const extreme = BOSS_EXTREME_WORDS[lang];
+
+  if (level <= 1) {
+    const filtered = base.filter((w) => w.length >= 4);
+    return filtered.length >= 20 ? filtered : base;
+  }
+  if (level === 2) {
+    const mid = base.filter((w) => w.length >= 5);
+    return Array.from(new Set([...(mid.length >= 16 ? mid : base), ...longs]));
+  }
+  if (level === 3) {
+    return Array.from(new Set([...longs, ...punct]));
+  }
+  if (level === 4) {
+    return Array.from(new Set([...longs, ...punct, ...nums, ...extreme]));
+  }
+  return Array.from(new Set([...extreme, ...longs, ...punct, ...code]));
+}
+
+export function getWordDifficultyLabel(level: WordDifficultyLevel, lang: Lang): string {
+  if (lang === 'fr') {
+    switch (level) {
+      case 1:
+        return 'Standard';
+      case 2:
+        return 'Moyens & longs';
+      case 3:
+        return 'Longs & ponctuation';
+      case 4:
+        return 'Complexes & chiffres';
+      case 5:
+        return 'Extrêmes (symboles & code)';
+    }
+  }
+  switch (level) {
+    case 1:
+      return 'Standard';
+    case 2:
+      return 'Medium & long';
+    case 3:
+      return 'Long & punctuation';
+    case 4:
+      return 'Complex & numbers';
+    case 5:
+      return 'Extreme (symbols & code)';
+  }
+}

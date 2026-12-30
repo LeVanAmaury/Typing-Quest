@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Coins, Heart, Play, Sparkles, Star } from 'lucide-react';
 import { BIOMES, BOSS_LIST, ENEMIES, MASTERY_TIERS } from '../../data/gameData';
+import { getWordDifficultyLabel, type WordDifficultyLevel } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import type { EnemyId } from '../../types/game';
 import { PageHeader } from './RpgPrimitives';
@@ -99,6 +100,17 @@ export function BossesView({ onStartBoss, embedded }: BossesViewProps) {
                     </span>
                     <span className="font-mono-game font-bold text-[#efe9dc]">
                       {Math.round(boss.baseHp * tierDef.hpMult).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="rpg-card flex items-center justify-between gap-2 px-3 py-2">
+                    <span className="shrink-0 text-[#9d95a8]">
+                      {lang === 'fr' ? 'Mots' : 'Words'}
+                    </span>
+                    <span
+                      className="truncate text-[11px] font-bold"
+                      style={{ color: tierDef.color }}
+                    >
+                      {getWordDifficultyLabel(selectedTier as WordDifficultyLevel, lang)}
                     </span>
                   </div>
                   <div className="rpg-card flex items-center justify-between px-3 py-2">

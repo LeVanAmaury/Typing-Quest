@@ -23,7 +23,11 @@ import {
   getEndlessFloorEnemy,
   getShopItem,
 } from '../../data/gameData';
-import { SPELL_WORDS, WORDLISTS } from '../../data/wordlists';
+import {
+  SPELL_WORDS,
+  getDifficultyWordList,
+  type WordDifficultyLevel,
+} from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import { soundEngine } from '../../lib/sound';
 import type {
@@ -230,10 +234,19 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   overdriveRef.current = overdrive;
   pausedRef.current = paused;
 
+  const wordDifficultyLevel = useMemo<WordDifficultyLevel>(() => {
+    if (config.isWorldBoss) return 3;
+    if (isEndless) return Math.min(5, 1 + Math.floor((currentFloor - 1) / 5)) as WordDifficultyLevel;
+    if (config.mode === 'boss' || config.mode === 'dungeon') {
+      return Math.min(5, Math.max(1, config.masteryTier ?? 1)) as WordDifficultyLevel;
+    }
+    return 1;
+  }, [config.isWorldBoss, config.masteryTier, config.mode, currentFloor, isEndless]);
+
   const wordPoolList = useMemo(() => {
     if (config.customWords && config.customWords.length > 0) return config.customWords;
-    return WORDLISTS[lang][activeWordPool] ?? WORDLISTS.fr.simple;
-  }, [config.customWords, activeWordPool, lang]);
+    return getDifficultyWordList(lang, activeWordPool, wordDifficultyLevel);
+  }, [config.customWords, activeWordPool, lang, wordDifficultyLevel]);
 
   const spawnFloater = useCallback((text: string, color: string, side: 'hero' | 'enemy') => {
     const id = Date.now() + Math.random();
@@ -256,7 +269,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const spawnWord = useCallback(() => {
     if (endedRef.current || relicDraft || transitioningRef.current || pausedRef.current) return;
     setWordsSync((prev) => {
-      const maxSimultaneous = enemyDef.isBoss ? 4 : 3;
+      const maxSimultaneous = enemyDef.isBoss
+        ? (config.masteryTier ?? 1) >= 4
+          ? 5
+          : 4
+        : 3;
       if (prev.length >= maxSimultaneous) return prev;
       const usedSlots = new Set(prev.map((w) => w.slot));
       const freeSlots = [0, 1, 2, 3, 4].filter((s) => !usedSlots.has(s));
@@ -789,9 +806,12 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   useEffect(() => {
     if (summary || relicDraft || paused) return;
     spawnWord();
-    const intervalMs = bossEnraged
-      ? Math.round(enemyDef.spawnIntervalMs * 0.85)
-      : enemyDef.spawnIntervalMs;
+    const tierSpawnMult =
+      (config.masteryTier ?? 1) > 1
+        ? Math.max(0.72, 1 - ((config.masteryTier ?? 1) - 1) * 0.07)
+        : 1;
+    const baseSpawnMs = Math.round(enemyDef.spawnIntervalMs * tierSpawnMult);
+    const intervalMs = bossEnraged ? Math.round(baseSpawnMs * 0.82) : baseSpawnMs;
     const spawner = window.setInterval(spawnWord, intervalMs);
     const clock = window.setInterval(() => {
       const now = Date.now();

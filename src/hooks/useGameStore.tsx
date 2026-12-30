@@ -230,6 +230,10 @@ interface GameStoreValue {
   recentCoopRaids: CoopRaidRecord[];
   worldBossTotalDamage: number;
   myWorldBossDamage: number;
+  isWorldBossDefeated: boolean;
+  worldBossSlayerName: string | null;
+  isWorldBossBountyClaimed: boolean;
+  canClaimWorldBossBounty: boolean;
   todayWordsTyped: number;
   campPending: CampPending;
   canClaimDailyCheckin: boolean;
@@ -275,6 +279,13 @@ interface GameStoreValue {
     heroClassFilter?: HeroClass | 'ALL'
   ) => Promise<void>;
   claimWorldBossMilestone: (milestoneId: string) => Promise<boolean>;
+  claimWorldBossKillBounty: () => Promise<{
+    gold: number;
+    ink: number;
+    xp: number;
+    unlockedRelic: RelicEffectKey | null;
+    bonusInk: number;
+  } | null>;
   claimTowerMilestone: (floor: number) => Promise<boolean>;
   claimAchievement: (achievementId: string) => Promise<boolean>;
   claimDailyQuest: (questId: string) => Promise<boolean>;
@@ -1535,6 +1546,31 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       .reduce((sum, h) => sum + (h.damage || 0), 0);
   }, [worldBossHits, user]);
 
+  const weeklyBossDef = useMemo(() => getWeeklyWorldBoss(), []);
+  const isWorldBossDefeated = worldBossTotalDamage >= weeklyBossDef.totalHp;
+
+  const worldBossSlayerName = useMemo(() => {
+    if (!isWorldBossDefeated) return null;
+    const chronological = [...worldBossHits].sort((a, b) => {
+      const ta = new Date(a.created_at).getTime();
+      const tb = new Date(b.created_at).getTime();
+      if (ta !== tb) return ta - tb;
+      return (a.id ?? 0) - (b.id ?? 0);
+    });
+    let acc = 0;
+    for (const h of chronological) {
+      acc += h.damage || 0;
+      if (acc >= weeklyBossDef.totalHp) {
+        return h.username;
+      }
+    }
+    return chronological[chronological.length - 1]?.username ?? null;
+  }, [isWorldBossDefeated, weeklyBossDef.totalHp, worldBossHits]);
+
+  const isWorldBossBountyClaimed = isMilestoneClaimed(weeklyBossDef.killBounty.id);
+  const canClaimWorldBossBounty =
+    isWorldBossDefeated && myWorldBossDamage > 0 && !isWorldBossBountyClaimed;
+
   const recordPvpResult = useCallback(
     async (payload: RecordPvpResultPayload): Promise<PvpResultSummary> => {
       const safeMyWpm = Math.max(0, Math.min(240, Math.round(payload.myWpm)));
@@ -1853,6 +1889,77 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     ]
   );
 
+  const claimWorldBossKillBounty = useCallback(async () => {
+    const wb = getWeeklyWorldBoss();
+    if (!isWorldBossDefeated || myWorldBossDamage <= 0 || isMilestoneClaimed(wb.killBounty.id)) {
+      return null;
+    }
+    const today = getTodayDateKey();
+    const { rewardGold, rewardInk, rewardXp, guaranteedRelic } = wb.killBounty;
+    let nextXp = profile.xp + rewardXp;
+    let nextLevel = profile.level;
+    let nextPoints = profile.skill_points;
+    while (nextXp >= getXpForNextLevel(nextLevel)) {
+      nextXp -= getXpForNextLevel(nextLevel);
+      nextLevel += 1;
+      nextPoints += 1;
+    }
+
+    let nextDiscovered = { ...(profile.discovered_relics ?? {}) };
+    let unlockedRelic: RelicEffectKey | null = null;
+    let bonusInk = 0;
+    if (guaranteedRelic) {
+      const undiscovered = RELIC_KEYS.filter((k) => (nextDiscovered[k] ?? 0) === 0);
+      if (undiscovered.length > 0) {
+        unlockedRelic = undiscovered[Math.floor(Math.random() * undiscovered.length)];
+        nextDiscovered = {
+          ...nextDiscovered,
+          [unlockedRelic]: (nextDiscovered[unlockedRelic] ?? 0) + 1,
+        };
+      } else {
+        bonusInk = 250;
+      }
+    }
+
+    await addProgress('wb_milestone', wb.killBounty.id, profile.best_wpm, today);
+    const nextScore = calcCollectionScore({
+      discoveredRelics: nextDiscovered,
+    });
+
+    await persistProfilePatch({
+      xp: nextXp,
+      level: nextLevel,
+      skill_points: nextPoints,
+      gold: profile.gold + rewardGold,
+      ink_shards: profile.ink_shards + rewardInk + bonusInk,
+      discovered_relics: nextDiscovered,
+      collection_score: nextScore,
+    });
+    soundEngine.playLevelUp();
+    const relicText = unlockedRelic
+      ? ` • +${RELICS[unlockedRelic].name[profile.preferred_lang]}`
+      : bonusInk > 0
+      ? ` • +${bonusInk} Encre`
+      : '';
+    showToast(`+${rewardGold} Or • +${rewardInk} Encre • +${rewardXp} XP${relicText}`);
+    return {
+      gold: rewardGold,
+      ink: rewardInk,
+      xp: rewardXp,
+      unlockedRelic,
+      bonusInk,
+    };
+  }, [
+    addProgress,
+    calcCollectionScore,
+    isMilestoneClaimed,
+    isWorldBossDefeated,
+    myWorldBossDamage,
+    persistProfilePatch,
+    profile,
+    showToast,
+  ]);
+
   const claimAchievement = useCallback(
     async (achievementId: string) => {
       const ach = ACHIEVEMENTS.find((a) => a.id === achievementId);
@@ -1994,6 +2101,10 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     recentCoopRaids,
     worldBossTotalDamage,
     myWorldBossDamage,
+    isWorldBossDefeated,
+    worldBossSlayerName,
+    isWorldBossBountyClaimed,
+    canClaimWorldBossBounty,
     todayWordsTyped,
     campPending,
     canClaimDailyCheckin,
@@ -2025,6 +2136,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     refreshEndlessLeaderboard,
     fetchGlobalLeaderboard,
     claimWorldBossMilestone,
+    claimWorldBossKillBounty,
     claimTowerMilestone,
     claimAchievement,
     claimDailyQuest,

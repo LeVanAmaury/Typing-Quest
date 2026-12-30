@@ -21,6 +21,7 @@ import {
   ENEMIES,
   getCoopClassKit,
 } from '../../data/gameData';
+import { getWordDifficultyLabel } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import { coopRoomApi, fetchOpenCoopRooms, openCoopSse } from '../../lib/coopSse';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -328,7 +329,11 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
               <div className="flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-[#d9a441] uppercase">
                 <span>
                   {ENEMIES[activeRoom.boss_id]?.name[lang]} ·{' '}
-                  {COOP_DIFFICULTIES[activeRoom.difficulty].name[lang]}
+                  {COOP_DIFFICULTIES[activeRoom.difficulty].name[lang]} ·{' '}
+                  {getWordDifficultyLabel(
+                    COOP_DIFFICULTIES[activeRoom.difficulty].wordLevel,
+                    lang
+                  )}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#3fa37a]/40 bg-[#3fa37a]/10 px-1.5 py-0.5 text-[9px] text-[#79d4ac]">
                   <span
@@ -545,6 +550,19 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
                     </>
                   )}
                 </button>
+              </div>
+
+              <div className="rpg-card mt-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]">
+                <span className="text-[#9d95a8]">
+                  {lang === 'fr' ? 'Mots :' : 'Words:'}{' '}
+                  <strong style={{ color: COOP_DIFFICULTIES[selectedDiff].color }}>
+                    {getWordDifficultyLabel(COOP_DIFFICULTIES[selectedDiff].wordLevel, lang)}
+                  </strong>
+                </span>
+                <span className="font-mono-game text-[10px] text-[#f0c869]">
+                  PV ×{COOP_DIFFICULTIES[selectedDiff].hpMult} · Butin ×
+                  {COOP_DIFFICULTIES[selectedDiff].rewardMult}
+                </span>
               </div>
             </div>
 

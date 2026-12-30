@@ -340,6 +340,14 @@ export interface WorldBossMilestone {
   lootItemKey?: string;
 }
 
+export interface WorldBossKillBounty {
+  id: string;
+  rewardGold: number;
+  rewardInk: number;
+  rewardXp: number;
+  guaranteedRelic: boolean;
+}
+
 export interface WorldBossConfig {
   weekKey: string;
   bossId: EnemyId;
@@ -347,6 +355,7 @@ export interface WorldBossConfig {
   totalHp: number;
   modifiers: DailyModifier[];
   milestones: WorldBossMilestone[];
+  killBounty: WorldBossKillBounty;
   title: Record<Lang, string>;
 }
 
