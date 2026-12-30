@@ -254,12 +254,12 @@ export function MonsterModel({
             {/* Massive Torso */}
             <mesh position={[0, 1.25, 0]} castShadow>
               <dodecahedronGeometry args={[0.88, 0]} />
-              <meshStandardMaterial color={mainCol} roughness={0.85} />
+              <meshStandardMaterial color={mainCol} roughness={0.9} flatShading />
             </mesh>
             {/* Glowing Runic Core */}
             <mesh position={[0, 1.25, 0.72]}>
               <octahedronGeometry args={[0.24, 0]} />
-              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={2.6} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={2.6} flatShading />
             </mesh>
             {/* Giant Arms */}
             <mesh position={[-1.02, 1.0, 0.12]} rotation={[0.2, 0, 0.18]} castShadow>
@@ -327,12 +327,12 @@ export function MonsterModel({
             {/* Dragon Body */}
             <mesh position={[0, 1.2, 0]} rotation={[0.2, 0, 0]} castShadow>
               <dodecahedronGeometry args={[0.78, 0]} />
-              <meshStandardMaterial color={mainCol} metalness={0.75} roughness={0.22} />
+              <meshStandardMaterial color={mainCol} metalness={0.75} roughness={0.28} flatShading />
             </mesh>
             {/* Chest Core */}
             <mesh position={[0, 1.2, 0.62]}>
               <octahedronGeometry args={[0.28, 0]} />
-              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3} flatShading />
             </mesh>
             {/* Neck & Head */}
             <mesh position={[0, 1.92, 0.42]} rotation={[0.35, 0, 0]} castShadow>
@@ -390,12 +390,12 @@ export function MonsterModel({
             {/* Colossal Torso */}
             <mesh position={[0, 1.25, 0]} castShadow>
               <dodecahedronGeometry args={[0.92, 0]} />
-              <meshStandardMaterial color={mainCol} metalness={0.7} roughness={0.25} />
+              <meshStandardMaterial color={mainCol} metalness={0.7} roughness={0.28} flatShading />
             </mesh>
             {/* Cosmic Ink Core */}
             <mesh position={[0, 1.25, 0.7]}>
               <octahedronGeometry args={[0.3, 0]} />
-              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3.2} />
+              <meshStandardMaterial color={glowCol} emissive={glowCol} emissiveIntensity={3.2} flatShading />
             </mesh>
             <mesh position={[0, 1.25, 0]} rotation={[Math.PI / 2.4, 0, 0]}>
               <torusGeometry args={[1.25, 0.05, 6, 28]} />
@@ -452,7 +452,8 @@ export function MonsterModel({
                 emissive={glowCol}
                 emissiveIntensity={0.28}
                 metalness={0.55}
-                roughness={0.18}
+                roughness={0.22}
+                flatShading
               />
             </mesh>
             {/* Lower Ice Skirt */}

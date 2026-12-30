@@ -4,6 +4,7 @@ import { BIOMES, STORY_QUESTS, getDailyQuests, getShopItem } from '../../data/ga
 import { useGameStore } from '../../hooks/useGameStore';
 import { getTodayDateKey } from '../../lib/seededRandom';
 import type { QuestDef } from '../../types/game';
+import { PageHeader, SegmentedBar } from './RpgPrimitives';
 
 interface QuestsViewProps {
   onStartQuest: (quest: QuestDef) => void;
@@ -38,98 +39,83 @@ export function QuestsView({ onStartQuest }: QuestsViewProps) {
     return 0;
   };
 
-  const chapterMeta: { id: 1 | 2 | 3; label: string; range: string }[] = [
-    {
-      id: 1,
-      label: lang === 'fr' ? 'Chapitre I — Éveil' : 'Chapter I — Awakening',
-      range: 'Niv. 1–6',
-    },
-    {
-      id: 2,
-      label: lang === 'fr' ? 'Chapitre II — Éléments' : 'Chapter II — Elements',
-      range: 'Niv. 7–12',
-    },
-    {
-      id: 3,
-      label: lang === 'fr' ? 'Chapitre III — Citadelle' : 'Chapter III — Citadel',
-      range: 'Niv. 13–20',
-    },
+  const chapterMeta: { id: 1 | 2 | 3; label: string }[] = [
+    { id: 1, label: lang === 'fr' ? 'Chapitre I · Éveil' : 'Chapter I · Awakening' },
+    { id: 2, label: lang === 'fr' ? 'Chapitre II · Éléments' : 'Chapter II · Elements' },
+    { id: 3, label: lang === 'fr' ? 'Chapitre III · Citadelle' : 'Chapter III · Citadel' },
   ];
 
   const chapterQuests = STORY_QUESTS.filter((q) => q.chapter === chapter);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 pt-20 pb-12">
-      {/* Daily Quests */}
+    <div className="mx-auto max-w-6xl space-y-8 px-4 pt-22 pb-24 md:pb-14">
       <section>
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h1 className="font-fantasy text-3xl font-bold text-white">
-              {lang === 'fr' ? 'Quêtes du Jour' : 'Daily Quests'}
-            </h1>
-            <p className="text-xs text-slate-400">{today}</p>
-          </div>
-        </div>
+        <PageHeader
+          compact
+          kicker={today}
+          title={lang === 'fr' ? 'Journal des Quêtes' : 'Quest Journal'}
+          subtitle={
+            lang === 'fr'
+              ? 'Accomplissez vos contrats quotidiens et progressez à travers les 3 chapitres de la campagne.'
+              : 'Complete daily contracts and advance through all 3 campaign chapters.'
+          }
+        />
 
         <div className="grid gap-4 md:grid-cols-3">
           {dailyQuests.map((dq) => {
             const current = getDailyProgress(dq.kind);
-            const pct = Math.min(100, Math.round((current / dq.target) * 100));
             const done = current >= dq.target;
             const claimed = isDailyQuestClaimed(dq.id);
 
             return (
-              <div
-                key={dq.id}
-                className="glass-panel flex flex-col justify-between rounded-2xl border border-slate-700/60 p-5"
-              >
+              <div key={dq.id} className="rpg-frame flex flex-col justify-between p-5">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-fantasy text-base font-bold text-amber-300">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-fantasy text-base font-bold text-[#f0c869]">
                       {dq.name[lang]}
                     </h3>
-                    {claimed && <CheckCircle2 className="h-4.5 w-4.5 text-emerald-400" />}
+                    {claimed && <CheckCircle2 className="h-4 w-4 text-[#5bc496]" />}
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-300">{dq.desc[lang]}</p>
+                  <p className="mt-1.5 text-xs text-[#9d95a8]">{dq.desc[lang]}</p>
 
                   <div className="mt-4">
                     <div className="mb-1 flex justify-between text-[11px] font-semibold">
-                      <span className="text-slate-400">
-                        {lang === 'fr' ? 'Progression' : 'Progress'}
+                      <span className="text-[#9d95a8]">
+                        {lang === 'fr' ? 'Avancement' : 'Progress'}
                       </span>
-                      <span className="font-mono-game text-white">
+                      <span className="font-mono-game text-[#efe9dc]">
                         {Math.min(current, dq.target)} / {dq.target}
                       </span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
+                    <SegmentedBar
+                      value={Math.min(current, dq.target)}
+                      max={dq.target}
+                      fillClass="bg-gradient-to-r from-[#c68e2d] to-[#3fa37a]"
+                      heightClass="h-1.5"
+                    />
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-slate-700/40 pt-3">
-                  <div className="flex items-center gap-2 text-[11px] font-bold">
-                    <span className="flex items-center gap-0.5 text-amber-300">
+                <div className="mt-4 flex items-center justify-between border-t border-[#ebe2d0]/10 pt-3">
+                  <div className="flex items-center gap-2 font-mono-game text-[11px] font-bold">
+                    <span className="flex items-center gap-0.5 text-[#f0c869]">
                       <Coins className="h-3 w-3" /> {dq.rewardGold}
                     </span>
-                    <span className="flex items-center gap-0.5 text-purple-300">
+                    <span className="flex items-center gap-0.5 text-[#b197fc]">
                       <Sparkles className="h-3 w-3" /> {dq.rewardInk}
                     </span>
                   </div>
                   {claimed ? (
-                    <span className="text-[11px] font-bold text-emerald-400">
+                    <span className="text-[11px] font-bold text-[#5bc496]">
                       {lang === 'fr' ? 'Réclamée' : 'Claimed'}
                     </span>
                   ) : (
                     <button
                       onClick={() => void claimDailyQuest(dq.id)}
                       disabled={!done}
-                      className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-35"
+                      className="rpg-btn-gold inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold"
                     >
-                      <Gift className="h-3.5 w-3.5" />
+                      <Gift className="h-3 w-3" />
                       {lang === 'fr' ? 'Réclamer' : 'Claim'}
                     </button>
                   )}
@@ -140,19 +126,18 @@ export function QuestsView({ onStartQuest }: QuestsViewProps) {
         </div>
       </section>
 
-      {/* Story Quests (3 Chapters, 18 Quests) */}
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-fantasy text-2xl font-bold text-white">
-              {lang === 'fr' ? 'Campagne (18 Quêtes)' : 'Story Campaign (18 Quests)'}
+            <h2 className="font-fantasy text-2xl font-bold text-[#efe9dc]">
+              {lang === 'fr' ? 'Campagne' : 'Story Campaign'}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#9d95a8]">
               {STORY_QUESTS.filter((q) => isQuestCompleted(q.id)).length} / {STORY_QUESTS.length}{' '}
-              {lang === 'fr' ? 'terminées' : 'completed'}
+              {lang === 'fr' ? 'quêtes accomplies' : 'quests completed'}
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-900/90 p-1">
+          <div className="flex flex-wrap gap-1.5 rounded-[5px] border border-[#d9a441]/20 bg-[#15131b] p-1">
             {chapterMeta.map((ch) => {
               const allInCh = STORY_QUESTS.filter((q) => q.chapter === ch.id);
               const doneInCh = allInCh.filter((q) => isQuestCompleted(q.id)).length;
@@ -161,14 +146,14 @@ export function QuestsView({ onStartQuest }: QuestsViewProps) {
                 <button
                   key={ch.id}
                   onClick={() => setChapter(ch.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  className={`rounded-[4px] px-3 py-1.5 text-xs font-bold transition ${
                     active
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-[#2f2618] text-[#f0c869] ring-1 ring-[#d9a441]/55'
+                      : 'text-[#9d95a8] hover:text-[#efe9dc]'
                   }`}
                 >
                   {ch.label}{' '}
-                  <span className={active ? 'opacity-75' : 'text-slate-500'}>
+                  <span className="font-mono-game opacity-75">
                     ({doneInCh}/{allInCh.length})
                   </span>
                 </button>
@@ -186,40 +171,37 @@ export function QuestsView({ onStartQuest }: QuestsViewProps) {
             const roomCount = q.rooms?.length ?? 1;
 
             return (
-              <div
-                key={q.id}
-                className="glass-panel flex flex-col justify-between rounded-2xl border border-slate-700/60 p-5"
-              >
+              <div key={q.id} className="rpg-frame flex flex-col justify-between p-5">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-[11px] font-bold uppercase tracking-wider"
+                      className="text-[10px] font-bold tracking-[0.16em] uppercase"
                       style={{ color: biome.accentColor }}
                     >
-                      {biome.name[lang]} • {lang === 'fr' ? 'Niv.' : 'Lvl'} {q.minLevel}
+                      {biome.name[lang]} · {lang === 'fr' ? 'Niv.' : 'Lvl'} {q.minLevel}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {roomCount > 1 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                        <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#ebe2d0]/12 bg-[#121017] px-2 py-0.5 text-[10px] font-semibold text-[#9d95a8]">
                           <Layers className="h-3 w-3" /> {roomCount}{' '}
                           {lang === 'fr' ? 'salles' : 'rooms'}
                         </span>
                       )}
                       {completed && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#3fa37a]/40 bg-[#3fa37a]/15 px-2 py-0.5 text-[10px] font-bold text-[#79d4ac]">
                           <CheckCircle2 className="h-3 w-3" />
                           {lang === 'fr' ? 'Terminée' : 'Completed'}
                         </span>
                       )}
                     </div>
                   </div>
-                  <h3 className="font-fantasy mt-1.5 text-xl font-bold text-white">
+                  <h3 className="font-fantasy mt-1.5 text-lg font-bold text-[#efe9dc]">
                     {q.name[lang]}
                   </h3>
-                  <p className="mt-1.5 text-xs text-slate-300">{q.desc[lang]}</p>
+                  <p className="mt-1.5 text-xs text-[#9d95a8]">{q.desc[lang]}</p>
                   {lootItem && (
                     <div
-                      className="mt-2.5 inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold"
+                      className="mt-2.5 inline-flex items-center gap-1 rounded-[3px] border border-[#d9a441]/30 bg-[#121017] px-2 py-0.5 text-[10px] font-bold"
                       style={{ color: lootItem.color }}
                     >
                       <Gift className="h-3 w-3" /> {lootItem.name[lang]}
@@ -227,13 +209,13 @@ export function QuestsView({ onStartQuest }: QuestsViewProps) {
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-slate-700/40 pt-3">
-                  <div className="flex items-center gap-3 text-xs font-bold">
-                    <span className="text-sky-300">+{q.rewardXp} XP</span>
-                    <span className="flex items-center gap-0.5 text-amber-300">
+                <div className="mt-4 flex items-center justify-between border-t border-[#ebe2d0]/10 pt-3">
+                  <div className="flex items-center gap-3 font-mono-game text-xs font-bold">
+                    <span className="text-[#7cb8e8]">+{q.rewardXp} XP</span>
+                    <span className="flex items-center gap-0.5 text-[#f0c869]">
                       <Coins className="h-3.5 w-3.5" /> {q.rewardGold}
                     </span>
-                    <span className="flex items-center gap-0.5 text-purple-300">
+                    <span className="flex items-center gap-0.5 text-[#b197fc]">
                       <Sparkles className="h-3.5 w-3.5" /> {q.rewardInk}
                     </span>
                   </div>
@@ -241,9 +223,9 @@ export function QuestsView({ onStartQuest }: QuestsViewProps) {
                   {unlocked ? (
                     <button
                       onClick={() => onStartQuest(q)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:brightness-110"
+                      className="rpg-btn-gold inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold"
                     >
-                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <Play className="h-3 w-3 fill-current" />
                       {completed
                         ? lang === 'fr'
                           ? 'Rejouer'
@@ -253,7 +235,7 @@ export function QuestsView({ onStartQuest }: QuestsViewProps) {
                         : 'Start'}
                     </button>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400">
+                    <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#ebe2d0]/10 bg-[#121017] px-3 py-1.5 text-xs font-semibold text-[#9d95a8]">
                       <Lock className="h-3 w-3" /> {lang === 'fr' ? 'Niv.' : 'Lvl'} {q.minLevel}
                     </span>
                   )}

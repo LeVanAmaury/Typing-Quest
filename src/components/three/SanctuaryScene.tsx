@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Stars } from '@react-three/drei';
+import { ContactShadows, OrbitControls, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { BIOMES } from '../../data/gameData';
 import type { BiomeId, BuildingId, HeroClass, Lang } from '../../types/game';
@@ -24,51 +24,146 @@ function WorldBossPortal({ onClick }: { onClick?: () => void }) {
   const beaconRef = useRef<THREE.Mesh>(null);
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    if (ringRef.current) {
-      ringRef.current.rotation.z = t * 1.4;
-    }
+    if (ringRef.current) ringRef.current.rotation.z = t * 1.4;
     if (beaconRef.current) {
-      beaconRef.current.position.y = 2.65 + Math.sin(t * 3.2) * 0.14;
-      beaconRef.current.rotation.y = t * 1.8;
+      beaconRef.current.position.y = 2.7 + Math.sin(t * 3.0) * 0.14;
+      beaconRef.current.rotation.y = t * 1.6;
     }
   });
   return (
     <group
-      position={[2.6, 0, 2.25]}
-      rotation={[0, -0.75, 0]}
+      position={[2.75, 0, 2.15]}
+      rotation={[0, -0.78, 0]}
       onClick={(e) => {
         e.stopPropagation();
         onClick?.();
       }}
     >
-      {/* Stone Arch Pillars */}
-      <mesh position={[-0.78, 1.0, 0]} castShadow>
-        <boxGeometry args={[0.32, 2.0, 0.36]} />
-        <meshStandardMaterial color="#1e1b4b" roughness={0.6} metalness={0.4} />
+      <mesh position={[0, 0.1, 0]} receiveShadow>
+        <boxGeometry args={[2.3, 0.2, 1.0]} />
+        <meshStandardMaterial color="#2a2433" roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[0.78, 1.0, 0]} castShadow>
-        <boxGeometry args={[0.32, 2.0, 0.36]} />
-        <meshStandardMaterial color="#1e1b4b" roughness={0.6} metalness={0.4} />
+      <mesh position={[-0.78, 1.05, 0]} castShadow>
+        <boxGeometry args={[0.34, 2.0, 0.38]} />
+        <meshStandardMaterial color="#241e33" roughness={0.75} flatShading />
       </mesh>
-      <mesh position={[0, 2.05, 0]} castShadow>
-        <boxGeometry args={[1.95, 0.32, 0.42]} />
-        <meshStandardMaterial color="#312e81" roughness={0.5} metalness={0.5} />
+      <mesh position={[0.78, 1.05, 0]} castShadow>
+        <boxGeometry args={[0.34, 2.0, 0.38]} />
+        <meshStandardMaterial color="#241e33" roughness={0.75} flatShading />
       </mesh>
-      {/* Rotating Vortex */}
-      <mesh ref={ringRef} position={[0, 1.05, 0]}>
-        <torusGeometry args={[0.62, 0.08, 6, 20]} />
-        <meshStandardMaterial color="#f472b6" emissive="#e879f9" emissiveIntensity={2.5} />
+      <mesh position={[0, 2.08, 0]} castShadow>
+        <boxGeometry args={[2.0, 0.34, 0.46]} />
+        <meshStandardMaterial color="#3b2f4d" roughness={0.6} flatShading />
       </mesh>
-      <mesh position={[0, 1.05, 0]}>
-        <circleGeometry args={[0.56, 20]} />
-        <meshBasicMaterial color="#4c1d95" transparent opacity={0.65} side={THREE.DoubleSide} />
+      <mesh ref={ringRef} position={[0, 1.08, 0]}>
+        <torusGeometry args={[0.62, 0.08, 6, 18]} />
+        <meshStandardMaterial
+          color="#b197fc"
+          emissive="#8b6fd6"
+          emissiveIntensity={2.4}
+          flatShading
+        />
       </mesh>
-      {/* Floating Crown Beacon (zero DOM portal) */}
-      <mesh ref={beaconRef} position={[0, 2.65, 0]}>
-        <octahedronGeometry args={[0.24, 0]} />
-        <meshStandardMaterial color="#f472b6" emissive="#f472b6" emissiveIntensity={2.8} />
+      <mesh position={[0, 1.08, 0]}>
+        <circleGeometry args={[0.56, 16]} />
+        <meshBasicMaterial color="#352059" transparent opacity={0.72} side={THREE.DoubleSide} />
       </mesh>
-      <pointLight position={[0, 1.1, 0.4]} color="#e879f9" intensity={2.0} distance={6} />
+      <mesh ref={beaconRef} position={[0, 2.7, 0]}>
+        <octahedronGeometry args={[0.22, 0]} />
+        <meshStandardMaterial
+          color="#f0c869"
+          emissive="#d9a441"
+          emissiveIntensity={2.6}
+          flatShading
+        />
+      </mesh>
+      <pointLight position={[0, 1.15, 0.45]} color="#a78bfa" intensity={2.0} distance={6.5} />
+    </group>
+  );
+}
+
+function LanternPost({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.65, 0]} castShadow>
+        <cylinderGeometry args={[0.045, 0.065, 1.3, 5]} />
+        <meshStandardMaterial color="#3b2e22" roughness={0.95} flatShading />
+      </mesh>
+      <mesh position={[0, 1.32, 0]}>
+        <boxGeometry args={[0.22, 0.24, 0.22]} />
+        <meshStandardMaterial
+          color="#f0c869"
+          emissive="#d9a441"
+          emissiveIntensity={2.2}
+          flatShading
+        />
+      </mesh>
+      <mesh position={[0, 1.48, 0]}>
+        <coneGeometry args={[0.2, 0.14, 4]} />
+        <meshStandardMaterial color="#1f1b24" roughness={0.8} flatShading />
+      </mesh>
+    </group>
+  );
+}
+
+function GuildBanner({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+  const clothRef = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    if (clothRef.current) {
+      clothRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 2.4 + position[0]) * 0.08;
+    }
+  });
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh position={[0, 1.1, 0]} castShadow>
+        <cylinderGeometry args={[0.045, 0.06, 2.2, 5]} />
+        <meshStandardMaterial color="#4a3b2c" roughness={0.9} flatShading />
+      </mesh>
+      <mesh position={[0, 2.2, 0]}>
+        <octahedronGeometry args={[0.1, 0]} />
+        <meshStandardMaterial color="#d9a441" metalness={0.7} roughness={0.25} flatShading />
+      </mesh>
+      <mesh ref={clothRef} position={[0.32, 1.72, 0]} castShadow>
+        <boxGeometry args={[0.58, 0.82, 0.04]} />
+        <meshStandardMaterial color="#8e2c35" roughness={0.8} flatShading />
+      </mesh>
+    </group>
+  );
+}
+
+function SteppingStones({ accent }: { accent: string }) {
+  const paths: [number, number, number][] = useMemo(
+    () => [
+      // To Forge
+      [-1.5, 0.03, -0.8],
+      [-2.1, 0.03, -1.2],
+      [-2.7, 0.03, -1.5],
+      // To Library
+      [1.5, 0.03, -0.8],
+      [2.1, 0.03, -1.15],
+      [2.7, 0.03, -1.45],
+      // To Tower
+      [0, 0.03, -1.7],
+      [0.12, 0.03, -2.4],
+      [-0.08, 0.03, -3.1],
+      // To Portal
+      [1.3, 0.03, 1.05],
+      [1.9, 0.03, 1.55],
+    ],
+    []
+  );
+  return (
+    <group>
+      {paths.map((pos, i) => (
+        <mesh key={i} position={pos} rotation={[0, i * 0.6, 0]} receiveShadow>
+          <cylinderGeometry args={[0.32 + (i % 2) * 0.06, 0.36, 0.07, 6]} />
+          <meshStandardMaterial color="#423d4d" roughness={0.92} flatShading />
+        </mesh>
+      ))}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+        <ringGeometry args={[1.25, 1.38, 8]} />
+        <meshBasicMaterial color={accent} transparent opacity={0.42} side={THREE.DoubleSide} />
+      </mesh>
     </group>
   );
 }
@@ -96,41 +191,48 @@ function Campfire() {
       );
     }
     if (lightRef.current) {
-      lightRef.current.intensity = 3.2 + Math.sin(t * 12) * 0.65;
+      lightRef.current.intensity = 3.5 + Math.sin(t * 12) * 0.7;
     }
   });
 
   return (
     <group position={[0, 0, 0]}>
-      {/* Stone Ring */}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
         const a = (i / 8) * Math.PI * 2;
         return (
           <mesh key={i} position={[Math.cos(a) * 0.62, 0.1, Math.sin(a) * 0.62]} castShadow>
             <dodecahedronGeometry args={[0.18, 0]} />
-            <meshStandardMaterial color="#475569" roughness={0.9} />
+            <meshStandardMaterial color="#4e4857" roughness={0.92} flatShading />
           </mesh>
         );
       })}
-      {/* Logs */}
       <mesh position={[0, 0.12, 0]} rotation={[0, 0.4, Math.PI / 2]}>
-        <cylinderGeometry args={[0.07, 0.09, 0.9, 6]} />
-        <meshStandardMaterial color="#451a03" roughness={0.95} />
+        <cylinderGeometry args={[0.07, 0.09, 0.9, 5]} />
+        <meshStandardMaterial color="#451a03" roughness={0.95} flatShading />
       </mesh>
       <mesh position={[0, 0.12, 0]} rotation={[0, -0.7, Math.PI / 2]}>
-        <cylinderGeometry args={[0.07, 0.09, 0.9, 6]} />
-        <meshStandardMaterial color="#451a03" roughness={0.95} />
+        <cylinderGeometry args={[0.07, 0.09, 0.9, 5]} />
+        <meshStandardMaterial color="#451a03" roughness={0.95} flatShading />
       </mesh>
-      {/* Flames */}
       <mesh ref={flame1} position={[0, 0.52, 0]}>
-        <coneGeometry args={[0.32, 0.85, 6]} />
-        <meshStandardMaterial color="#f97316" emissive="#f97316" emissiveIntensity={2.6} />
+        <coneGeometry args={[0.3, 0.85, 5]} />
+        <meshStandardMaterial
+          color="#d97724"
+          emissive="#f59e0b"
+          emissiveIntensity={2.3}
+          flatShading
+        />
       </mesh>
       <mesh ref={flame2} position={[0, 0.42, 0]}>
-        <coneGeometry args={[0.19, 0.6, 5]} />
-        <meshStandardMaterial color="#fde047" emissive="#fde047" emissiveIntensity={3.2} />
+        <coneGeometry args={[0.18, 0.58, 5]} />
+        <meshStandardMaterial
+          color="#fde68a"
+          emissive="#f0c869"
+          emissiveIntensity={3.0}
+          flatShading
+        />
       </mesh>
-      <pointLight ref={lightRef} position={[0, 1.1, 0]} color="#fb923c" intensity={3.2} distance={10} />
+      <pointLight ref={lightRef} position={[0, 1.1, 0]} color="#f5a642" intensity={3.5} distance={11} />
     </group>
   );
 }
@@ -154,9 +256,9 @@ function Fireflies({ color }: { color: string }) {
     groupRef.current.children.forEach((child, i) => {
       const f = flies[i];
       child.position.set(
-        Math.cos(f.angle + t * f.speed * 0.25) * f.radius,
-        f.height + Math.sin(t * 2 + i) * 0.32,
-        Math.sin(f.angle + t * f.speed * 0.25) * f.radius
+        Math.cos(f.angle + t * f.speed * 0.22) * f.radius,
+        f.height + Math.sin(t * 1.8 + i) * 0.3,
+        Math.sin(f.angle + t * f.speed * 0.22) * f.radius
       );
     });
   });
@@ -165,7 +267,7 @@ function Fireflies({ color }: { color: string }) {
     <group ref={groupRef}>
       {flies.map((_, i) => (
         <mesh key={i}>
-          <sphereGeometry args={[0.055, 6, 6]} />
+          <octahedronGeometry args={[0.055, 0]} />
           <meshBasicMaterial color={color} />
         </mesh>
       ))}
@@ -173,30 +275,55 @@ function Fireflies({ color }: { color: string }) {
   );
 }
 
-function PineTree({ position, scale = 1, tint = '#15803d' }: { position: [number, number, number]; scale?: number; tint?: string }) {
+function PineTree({
+  position,
+  scale = 1,
+  tint = '#1c4d35',
+}: {
+  position: [number, number, number];
+  scale?: number;
+  tint?: string;
+}) {
   return (
     <group position={position} scale={scale}>
       <mesh position={[0, 0.45, 0]} castShadow>
-        <cylinderGeometry args={[0.14, 0.2, 0.9, 6]} />
-        <meshStandardMaterial color="#5c3a21" roughness={0.95} />
+        <cylinderGeometry args={[0.14, 0.22, 0.9, 5]} />
+        <meshStandardMaterial color="#4a311e" roughness={0.95} flatShading />
       </mesh>
-      <mesh position={[0, 1.35, 0]} castShadow>
-        <coneGeometry args={[0.85, 1.4, 6]} />
-        <meshStandardMaterial color={tint} roughness={0.8} />
+      <mesh position={[0, 1.32, 0]} castShadow>
+        <coneGeometry args={[0.88, 1.45, 6]} />
+        <meshStandardMaterial color={tint} roughness={0.88} flatShading />
       </mesh>
-      <mesh position={[0, 2.05, 0]} castShadow>
-        <coneGeometry args={[0.62, 1.15, 6]} />
-        <meshStandardMaterial color={tint} roughness={0.8} />
+      <mesh position={[0, 2.02, 0]} castShadow>
+        <coneGeometry args={[0.64, 1.18, 6]} />
+        <meshStandardMaterial color={tint} roughness={0.85} flatShading />
       </mesh>
     </group>
   );
 }
 
+function RimBoulder({
+  position,
+  scale = 1,
+  color = '#2b2633',
+}: {
+  position: [number, number, number];
+  scale?: number;
+  color?: string;
+}) {
+  return (
+    <mesh position={position} scale={scale} castShadow receiveShadow>
+      <dodecahedronGeometry args={[0.55, 0]} />
+      <meshStandardMaterial color={color} roughness={0.95} flatShading />
+    </mesh>
+  );
+}
+
 function ForgeBuilding({ level, onClick }: { level: number; onClick?: () => void }) {
-  const s = 0.85 + level * 0.1;
+  const s = 0.85 + level * 0.08;
   return (
     <group
-      position={[-3.4, 0, -2.0]}
+      position={[-3.45, 0, -2.0]}
       rotation={[0, 0.65, 0]}
       scale={s}
       onClick={(e) => {
@@ -204,36 +331,32 @@ function ForgeBuilding({ level, onClick }: { level: number; onClick?: () => void
         onClick?.();
       }}
     >
-      {/* Stone Base */}
       <mesh position={[0, 0.15, 0]} receiveShadow>
-        <boxGeometry args={[2.1, 0.3, 1.8]} />
-        <meshStandardMaterial color="#334155" roughness={0.9} />
+        <boxGeometry args={[2.15, 0.3, 1.85]} />
+        <meshStandardMaterial color="#383340" roughness={0.92} flatShading />
       </mesh>
-      {/* Furnace */}
       <mesh position={[-0.45, 0.85, -0.25]} castShadow>
-        <boxGeometry args={[0.95, 1.25, 0.95]} />
-        <meshStandardMaterial color="#475569" roughness={0.85} />
+        <boxGeometry args={[0.98, 1.25, 0.98]} />
+        <meshStandardMaterial color="#4a4452" roughness={0.88} flatShading />
       </mesh>
-      {/* Molten Opening */}
       <mesh position={[-0.45, 0.62, 0.24]}>
         <boxGeometry args={[0.5, 0.42, 0.08]} />
         <meshStandardMaterial
-          color="#fb923c"
-          emissive="#f97316"
-          emissiveIntensity={1.6 + level * 0.4}
+          color="#f09a3e"
+          emissive="#d97724"
+          emissiveIntensity={1.6 + level * 0.3}
+          flatShading
         />
       </mesh>
-      {/* Chimney */}
-      <mesh position={[-0.45, 1.7 + level * 0.12, -0.35]} castShadow>
-        <boxGeometry args={[0.45, 0.7 + level * 0.24, 0.45]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.9} />
+      <mesh position={[-0.45, 1.7 + level * 0.1, -0.35]} castShadow>
+        <boxGeometry args={[0.45, 0.7 + level * 0.2, 0.45]} />
+        <meshStandardMaterial color="#242029" roughness={0.92} flatShading />
       </mesh>
-      {/* Anvil */}
       <mesh position={[0.55, 0.48, 0.25]} castShadow>
         <boxGeometry args={[0.52, 0.34, 0.32]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.25} />
+        <meshStandardMaterial color="#1a171f" metalness={0.8} roughness={0.28} flatShading />
       </mesh>
-      <pointLight position={[-0.2, 0.9, 0.6]} color="#f97316" intensity={1.2 + level * 0.35} distance={5} />
+      <pointLight position={[-0.2, 0.9, 0.6]} color="#f5a642" intensity={1.4 + level * 0.25} distance={5.5} />
     </group>
   );
 }
@@ -242,14 +365,14 @@ function LibraryBuilding({ level, onClick }: { level: number; onClick?: () => vo
   const tomeRef = useRef<THREE.Mesh>(null);
   useFrame((state) => {
     if (tomeRef.current) {
-      tomeRef.current.rotation.y = state.clock.elapsedTime * 1.1;
-      tomeRef.current.position.y = 2.0 + level * 0.18 + Math.sin(state.clock.elapsedTime * 2.5) * 0.1;
+      tomeRef.current.rotation.y = state.clock.elapsedTime * 1.05;
+      tomeRef.current.position.y = 2.0 + level * 0.15 + Math.sin(state.clock.elapsedTime * 2.4) * 0.1;
     }
   });
-  const s = 0.85 + level * 0.1;
+  const s = 0.85 + level * 0.08;
   return (
     <group
-      position={[3.4, 0, -1.9]}
+      position={[3.45, 0, -1.9]}
       rotation={[0, -0.65, 0]}
       scale={s}
       onClick={(e) => {
@@ -258,26 +381,27 @@ function LibraryBuilding({ level, onClick }: { level: number; onClick?: () => vo
       }}
     >
       <mesh position={[0, 0.14, 0]} receiveShadow>
-        <cylinderGeometry args={[1.15, 1.25, 0.28, 6]} />
-        <meshStandardMaterial color="#312e81" roughness={0.8} />
+        <cylinderGeometry args={[1.15, 1.28, 0.28, 6]} />
+        <meshStandardMaterial color="#2e2740" roughness={0.85} flatShading />
       </mesh>
-      <mesh position={[0, 0.85 + level * 0.08, 0]} castShadow>
-        <cylinderGeometry args={[0.88, 0.95, 1.2 + level * 0.16, 6]} />
-        <meshStandardMaterial color="#4338ca" roughness={0.7} />
+      <mesh position={[0, 0.85 + level * 0.06, 0]} castShadow>
+        <cylinderGeometry args={[0.88, 0.95, 1.2 + level * 0.14, 6]} />
+        <meshStandardMaterial color="#3c3159" roughness={0.78} flatShading />
       </mesh>
-      <mesh position={[0, 1.7 + level * 0.14, 0]} castShadow>
-        <coneGeometry args={[1.12, 0.9, 6]} />
-        <meshStandardMaterial color="#1e1b4b" roughness={0.6} />
+      <mesh position={[0, 1.7 + level * 0.12, 0]} castShadow>
+        <coneGeometry args={[1.14, 0.92, 6]} />
+        <meshStandardMaterial color="#201a30" roughness={0.7} flatShading />
       </mesh>
       <mesh ref={tomeRef} position={[0, 2.1, 0]}>
         <octahedronGeometry args={[0.24, 0]} />
         <meshStandardMaterial
-          color="#c084fc"
-          emissive="#a855f7"
-          emissiveIntensity={2 + level * 0.3}
+          color="#b197fc"
+          emissive="#8b6fd6"
+          emissiveIntensity={2.0 + level * 0.25}
+          flatShading
         />
       </mesh>
-      <pointLight position={[0, 2.1, 0]} color="#a855f7" intensity={1.2 + level * 0.3} distance={5} />
+      <pointLight position={[0, 2.1, 0]} color="#a78bfa" intensity={1.3 + level * 0.25} distance={5.5} />
     </group>
   );
 }
@@ -286,11 +410,12 @@ function TowerBuilding({ level, onClick }: { level: number; onClick?: () => void
   const crystalRef = useRef<THREE.Mesh>(null);
   useFrame((state) => {
     if (crystalRef.current) {
-      crystalRef.current.rotation.y = state.clock.elapsedTime * 1.6;
-      crystalRef.current.position.y = 2.6 + level * 0.22 + Math.sin(state.clock.elapsedTime * 3) * 0.12;
+      crystalRef.current.rotation.y = state.clock.elapsedTime * 1.5;
+      crystalRef.current.position.y =
+        2.4 + level * 0.22 + Math.sin(state.clock.elapsedTime * 2.8) * 0.12;
     }
   });
-  const height = 1.6 + level * 0.3;
+  const height = 1.6 + level * 0.24;
   return (
     <group
       position={[0, 0, -4.1]}
@@ -300,22 +425,30 @@ function TowerBuilding({ level, onClick }: { level: number; onClick?: () => void
       }}
     >
       <mesh position={[0, height / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.58, 0.78, height, 7]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.3} />
+        <cylinderGeometry args={[0.58, 0.8, height, 6]} />
+        <meshStandardMaterial color="#262230" roughness={0.7} metalness={0.28} flatShading />
       </mesh>
-      <mesh position={[0, height + 0.15, 0]}>
-        <torusGeometry args={[0.72, 0.08, 6, 12]} />
-        <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={1.6} />
-      </mesh>
-      <mesh ref={crystalRef} position={[0, height + 0.95, 0]}>
-        <octahedronGeometry args={[0.38, 0]} />
+      <mesh position={[0, height + 0.16, 0]}>
+        <torusGeometry args={[0.72, 0.08, 5, 12]} />
         <meshStandardMaterial
-          color="#22d3ee"
-          emissive="#22d3ee"
-          emissiveIntensity={2.3 + level * 0.25}
+          color="#d9a441"
+          emissive="#d9a441"
+          emissiveIntensity={1.2}
+          metalness={0.75}
+          roughness={0.25}
+          flatShading
         />
       </mesh>
-      <pointLight position={[0, height + 0.95, 0]} color="#22d3ee" intensity={1.5 + level * 0.35} distance={7} />
+      <mesh ref={crystalRef} position={[0, height + 0.9, 0]}>
+        <octahedronGeometry args={[0.38, 0]} />
+        <meshStandardMaterial
+          color="#f0c869"
+          emissive="#d9a441"
+          emissiveIntensity={2.1 + level * 0.2}
+          flatShading
+        />
+      </mesh>
+      <pointLight position={[0, height + 0.9, 0]} color="#f0c869" intensity={1.7 + level * 0.25} distance={7} />
     </group>
   );
 }
@@ -334,59 +467,71 @@ export function SanctuaryScene({
   const biome = BIOMES[biomeTheme] || BIOMES.forest;
   const treeTint =
     biomeTheme === 'volcano'
-      ? '#7c2d12'
+      ? '#6e2c14'
       : biomeTheme === 'cavern'
-      ? '#4c1d95'
+      ? '#44246e'
       : biomeTheme === 'code_sanctuary'
-      ? '#0e7490'
+      ? '#16556b'
       : biomeTheme === 'glacier'
-      ? '#0369a1'
+      ? '#1d5678'
       : biomeTheme === 'citadel'
-      ? '#6b21a8'
-      : '#166534';
+      ? '#53216e'
+      : '#1c4d35';
 
   return (
-    <Canvas shadows camera={{ position: [0, 4.8, 9.2], fov: 44 }} className="h-full w-full">
-      <color attach="background" args={[biome.skyColor]} />
-      <fog attach="fog" args={[biome.fogColor, 14, 34]} />
+    <Canvas
+      shadows
+      gl={{
+        antialias: true,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.08,
+      }}
+      camera={{ position: [0, 4.9, 9.6], fov: 42 }}
+      className="h-full w-full"
+    >
+      <color attach="background" args={[biomeTheme === 'forest' ? '#111018' : biome.skyColor]} />
+      <fog attach="fog" args={[biomeTheme === 'forest' ? '#15131f' : biome.fogColor, 14, 34]} />
 
-      <ambientLight intensity={0.45} color={biome.ambientColor} />
-      <hemisphereLight args={[biome.accentColor, '#090b12', 0.65]} />
+      {/* 3-Point Cinema Lighting */}
+      <ambientLight intensity={0.42} color="#efe9dc" />
+      <hemisphereLight args={['#f0c869', '#0d0c10', 0.55]} />
       <directionalLight
         position={[7, 12, 8]}
-        intensity={1.35}
+        intensity={1.5}
+        color="#ffe8bd"
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
       />
-      <directionalLight position={[-6, 6, -6]} intensity={0.45} color={biome.accentColor} />
+      <directionalLight position={[-7, 6, -6]} intensity={0.65} color={biome.accentColor} />
 
-      <Stars radius={45} depth={30} count={900} factor={3} saturation={0.3} fade speed={0.5} />
+      <Stars radius={48} depth={30} count={850} factor={2.8} saturation={0.2} fade speed={0.4} />
 
-      {/* Floating Island Diorama */}
+      {/* Sculpted Floating Island Diorama */}
       <group position={[0, -0.35, 0]}>
+        {/* Faceted ground cap */}
         <mesh position={[0, -0.35, 0]} receiveShadow>
-          <cylinderGeometry args={[6.8, 6.4, 0.7, 18]} />
-          <meshStandardMaterial color={biome.groundColor} roughness={0.92} />
+          <cylinderGeometry args={[7.0, 6.45, 0.7, 14]} />
+          <meshStandardMaterial
+            color={biomeTheme === 'forest' ? '#243a31' : biome.groundColor}
+            roughness={0.94}
+            flatShading
+          />
         </mesh>
-        <mesh position={[0, -1.65, 0]}>
-          <coneGeometry args={[6.3, 2.2, 12]} />
-          <meshStandardMaterial color="#1f2937" roughness={0.98} />
+        {/* Sculpted cliff underside */}
+        <mesh position={[0, -1.75, 0]}>
+          <coneGeometry args={[6.4, 2.35, 9]} />
+          <meshStandardMaterial color="#1d1924" roughness={0.98} flatShading />
         </mesh>
 
-        {/* Central Runic Circle */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-          <ringGeometry args={[1.4, 1.56, 32]} />
-          <meshBasicMaterial color={biome.accentColor} transparent opacity={0.4} side={THREE.DoubleSide} />
-        </mesh>
-
+        <SteppingStones accent="#d9a441" />
         <Campfire />
 
         <HeroModel
           heroClass={heroClass}
           weaponKey={weaponKey}
           auraKey={auraKey}
-          position={[-1.4, 0, 1.35]}
+          position={[-1.4, 0, 1.4]}
           rotationY={0.85}
           scale={1.08}
         />
@@ -396,7 +541,12 @@ export function SanctuaryScene({
         <TowerBuilding level={towerLevel} onClick={() => onSelectBuilding?.('tower')} />
         <WorldBossPortal onClick={onOpenWorldBoss} />
 
-        {/* Decorative Stylized Pines */}
+        <LanternPost position={[-1.95, 0, 2.55]} />
+        <LanternPost position={[1.35, 0, 2.95]} />
+        <GuildBanner position={[-2.2, 0, -0.25]} rotationY={0.35} />
+        <GuildBanner position={[2.25, 0, -0.1]} rotationY={-0.45} />
+
+        {/* Trees & Outer Rim Rocks */}
         <PineTree position={[-5.1, 0, -0.2]} scale={0.95} tint={treeTint} />
         <PineTree position={[-4.8, 0, 2.3]} scale={0.78} tint={treeTint} />
         <PineTree position={[5.0, 0, 0.2]} scale={1.05} tint={treeTint} />
@@ -404,19 +554,25 @@ export function SanctuaryScene({
         <PineTree position={[-2.2, 0, -4.6]} scale={0.85} tint={treeTint} />
         <PineTree position={[2.2, 0, -4.7]} scale={0.9} tint={treeTint} />
 
-        <Fireflies color={biome.accentColor} />
+        <RimBoulder position={[-5.7, 0.1, 1.3]} scale={0.85} />
+        <RimBoulder position={[5.6, 0.08, -1.2]} scale={0.95} />
+        <RimBoulder position={[-3.9, 0.08, 3.6]} scale={0.65} />
+        <RimBoulder position={[3.8, 0.08, 3.4]} scale={0.7} />
+
+        <ContactShadows position={[0, 0.015, 0]} opacity={0.42} scale={14} blur={2.2} far={4} />
+        <Fireflies color="#f0c869" />
       </group>
 
       <OrbitControls
         enablePan={false}
         enableDamping
         dampingFactor={0.06}
-        minDistance={6.5}
+        minDistance={6.8}
         maxDistance={15}
         minPolarAngle={Math.PI / 6}
-        maxPolarAngle={Math.PI / 2.25}
+        maxPolarAngle={Math.PI / 2.28}
         autoRotate
-        autoRotateSpeed={0.35}
+        autoRotateSpeed={0.28}
       />
     </Canvas>
   );

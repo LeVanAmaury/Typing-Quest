@@ -1,19 +1,29 @@
-import { useState } from 'react';
-import { BIOMES, ENEMIES, getDailyRunConfig, getEndlessFloorEnemy, getWeeklyWorldBoss } from './data/gameData';
+import { useEffect, useState } from 'react';
+import {
+  BIOMES,
+  ENEMIES,
+  getDailyRunConfig,
+  getEndlessFloorEnemy,
+  getWeeklyWorldBoss,
+} from './data/gameData';
 import { GameStoreProvider, useGameStore } from './hooks/useGameStore';
+import { AdventureHubView, type AdventureSubView } from './components/ui/AdventureHubView';
 import { AuthModal } from './components/ui/AuthModal';
-import { BossesView } from './components/ui/BossesView';
 import { CombatView } from './components/ui/CombatView';
-import { DailyRunView } from './components/ui/DailyRunView';
-import { EndlessTowerView } from './components/ui/EndlessTowerView';
-import { ExpeditionsView } from './components/ui/ExpeditionsView';
 import { HeroProfileView } from './components/ui/HeroProfileView';
 import { QuestsView } from './components/ui/QuestsView';
 import { SanctuaryOverlay } from './components/ui/SanctuaryOverlay';
 import { TopBar } from './components/ui/TopBar';
 import { TrainingView } from './components/ui/TrainingView';
-import { WorldBossView } from './components/ui/WorldBossView';
 import type { ActiveCombatConfig, BiomeId, EnemyId, QuestDef, ViewId } from './types/game';
+
+const ADVENTURE_SUB_VIEWS: AdventureSubView[] = [
+  'daily',
+  'expeditions',
+  'bosses',
+  'tower',
+  'world_boss',
+];
 
 function TypingQuestApp() {
   const { profile, toast, isLoading } = useGameStore();
@@ -22,6 +32,14 @@ function TypingQuestApp() {
   const [authOpen, setAuthOpen] = useState(false);
   const [combatConfig, setCombatConfig] = useState<ActiveCombatConfig | null>(null);
   const [combatKey, setCombatKey] = useState(1);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    const rootEl = document.getElementById('root');
+    if (rootEl) rootEl.scrollTop = 0;
+  }, [view]);
 
   const launchCombat = (cfg: ActiveCombatConfig) => {
     setCombatConfig(cfg);
@@ -113,17 +131,20 @@ function TypingQuestApp() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center bg-[#090b12] text-amber-300">
-        <div className="font-fantasy text-2xl font-bold tracking-widest">TYPING QUEST 3D</div>
-        <div className="mt-2 text-xs text-slate-400">
-          {lang === 'fr' ? 'Chargement du Sanctuaire...' : 'Loading Sanctuary...'}
+      <div className="grimoire-bg flex h-screen w-full flex-col items-center justify-center text-[#f0c869]">
+        <div className="font-fantasy text-2xl font-bold tracking-[0.2em]">TYPING QUEST</div>
+        <div className="rpg-divider my-3 w-40" />
+        <div className="text-xs tracking-widest text-[#9d95a8] uppercase">
+          {lang === 'fr' ? 'Ouverture du Sanctuaire...' : 'Entering Sanctuary...'}
         </div>
       </div>
     );
   }
 
+  const isAdventureView = ADVENTURE_SUB_VIEWS.includes(view as AdventureSubView);
+
   return (
-    <div className="min-h-screen w-full bg-[#090b12] text-slate-100">
+    <div className="grimoire-bg min-h-screen w-full text-[#efe9dc]">
       {view !== 'combat' && (
         <TopBar
           activeView={view}
@@ -135,11 +156,17 @@ function TypingQuestApp() {
       {view === 'sanctuary' && (
         <SanctuaryOverlay onNavigate={setView} onStartDaily={handleStartDaily} />
       )}
-      {view === 'daily' && <DailyRunView onStartDaily={handleStartDaily} />}
-      {view === 'tower' && <EndlessTowerView onStartEndless={handleStartEndless} />}
-      {view === 'world_boss' && <WorldBossView onStartWorldBoss={handleStartWorldBoss} />}
-      {view === 'expeditions' && <ExpeditionsView onStartBiome={handleStartBiome} />}
-      {view === 'bosses' && <BossesView onStartBoss={handleStartBoss} />}
+      {isAdventureView && (
+        <AdventureHubView
+          activeSubView={view as AdventureSubView}
+          onSelectSubView={setView}
+          onStartDaily={handleStartDaily}
+          onStartBiome={handleStartBiome}
+          onStartBoss={handleStartBoss}
+          onStartEndless={handleStartEndless}
+          onStartWorldBoss={handleStartWorldBoss}
+        />
+      )}
       {view === 'quests' && <QuestsView onStartQuest={handleStartQuest} />}
       {view === 'training' && <TrainingView />}
       {view === 'hero' && <HeroProfileView />}
@@ -155,7 +182,7 @@ function TypingQuestApp() {
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
 
       {toast && (
-        <div className="animate-pop-in fixed right-4 bottom-20 z-50 rounded-xl border border-amber-400/40 bg-slate-900/95 px-4 py-2.5 text-xs font-bold text-amber-200 shadow-2xl backdrop-blur-md">
+        <div className="animate-pop-in rpg-frame fixed right-4 bottom-24 z-50 px-4 py-2.5 text-xs font-semibold text-[#f0c869] md:bottom-6">
           {toast}
         </div>
       )}

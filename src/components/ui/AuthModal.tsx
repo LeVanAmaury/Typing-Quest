@@ -42,8 +42,8 @@ export function AuthModal({ onClose }: AuthModalProps) {
       else if (res.needsConfirmation) {
         setNotice(
           lang === 'fr'
-            ? 'Compte créé ! Vérifiez votre boîte mail pour confirmer votre inscription.'
-            : 'Account created! Please check your email to confirm your signup.'
+            ? 'Compte créé. Vérifiez votre boîte mail pour confirmer votre inscription.'
+            : 'Account created. Please check your email to confirm your signup.'
         );
       } else {
         onClose();
@@ -53,38 +53,43 @@ export function AuthModal({ onClose }: AuthModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="glass-panel animate-pop-in relative w-full max-w-md rounded-2xl p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d0c10]/80 p-4 backdrop-blur-sm">
+      <div className="rpg-frame rpg-frame-ornate animate-pop-in relative w-full max-w-md p-6">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="absolute top-4 right-4 rounded-[4px] p-1 text-[#9d95a8] hover:bg-[#242030] hover:text-[#efe9dc]"
+          aria-label="Close"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4.5 w-4.5" />
         </button>
 
         {!isGuest ? (
           <div className="space-y-4">
-            <h2 className="font-fantasy text-xl font-bold text-amber-300">
+            <div className="text-[10px] font-bold tracking-[0.2em] text-[#3fa37a] uppercase">
               {lang === 'fr' ? 'Compte synchronisé' : 'Cloud Account'}
+            </div>
+            <h2 className="font-fantasy text-2xl font-bold text-[#efe9dc]">
+              {profile.username}
             </h2>
-            <p className="text-sm text-slate-300">
+            <p className="text-xs leading-relaxed text-[#9d95a8]">
               {lang === 'fr'
-                ? `Connecté en tant que ${profile.username}. Votre progression, vos items et vos scores du Donjon du Jour sont sauvegardés sur Supabase.`
-                : `Signed in as ${profile.username}. Your progress, items, and Daily Run scores are synced with Supabase.`}
+                ? 'Votre progression, vos objets et vos classements sont synchronisés avec Supabase.'
+                : 'Your progress, items, and leaderboards are synced with Supabase.'}
             </p>
+            <div className="rpg-divider" />
             <div className="flex gap-3">
               <button
                 onClick={async () => {
                   await signOut();
                   onClose();
                 }}
-                className="flex-1 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-500/25"
+                className="rpg-btn-crimson flex-1 py-2.5 text-xs font-bold uppercase tracking-wider"
               >
                 {lang === 'fr' ? 'Se déconnecter' : 'Sign Out'}
               </button>
               <button
                 onClick={onClose}
-                className="flex-1 rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+                className="rpg-btn-ghost flex-1 py-2.5 text-xs font-semibold"
               >
                 {lang === 'fr' ? 'Fermer' : 'Close'}
               </button>
@@ -92,7 +97,10 @@ export function AuthModal({ onClose }: AuthModalProps) {
           </div>
         ) : (
           <div>
-            <h2 className="font-fantasy text-2xl font-bold text-amber-300">
+            <div className="text-[10px] font-bold tracking-[0.2em] text-[#d9a441] uppercase">
+              Typing Quest 3D
+            </div>
+            <h2 className="font-fantasy mt-1 text-2xl font-bold text-[#efe9dc]">
               {mode === 'login'
                 ? lang === 'fr'
                   ? 'Connexion'
@@ -101,26 +109,28 @@ export function AuthModal({ onClose }: AuthModalProps) {
                 ? 'Créer un Héros'
                 : 'Create a Hero'}
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-[#9d95a8]">
               {lang === 'fr'
-                ? 'Sauvegardez votre progression et apparaissez dans le classement du Jour.'
-                : 'Sync your progress across devices and join the Daily Run leaderboard.'}
+                ? 'Sauvegardez votre progression et inscrivez votre nom dans les classements.'
+                : 'Sync your progress and engrave your name on the leaderboards.'}
             </p>
 
             {!isSupabaseConfigured && (
-              <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+              <div className="mt-3 rounded-[4px] border border-[#d9a441]/40 bg-[#d9a441]/10 p-2.5 text-xs text-[#f0c869]">
                 {lang === 'fr'
-                  ? 'Supabase n’est pas configuré en local — le mode Invité reste 100% jouable.'
-                  : 'Supabase is not configured locally — Guest mode remains fully playable.'}
+                  ? 'Supabase non configuré en local — le mode Invité reste jouable.'
+                  : 'Supabase not configured locally — Guest mode remains playable.'}
               </div>
             )}
 
-            <div className="mt-4 flex rounded-xl bg-slate-900/80 p-1">
+            <div className="mt-4 flex rounded-[4px] border border-[#ebe2d0]/12 bg-[#100e15] p-0.5">
               <button
                 type="button"
                 onClick={() => setMode('login')}
-                className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-                  mode === 'login' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                className={`flex-1 rounded-[3px] py-1.5 text-xs font-bold transition ${
+                  mode === 'login'
+                    ? 'bg-[#2f2618] text-[#f0c869]'
+                    : 'text-[#9d95a8] hover:text-[#efe9dc]'
                 }`}
               >
                 {lang === 'fr' ? 'Connexion' : 'Sign In'}
@@ -128,8 +138,10 @@ export function AuthModal({ onClose }: AuthModalProps) {
               <button
                 type="button"
                 onClick={() => setMode('signup')}
-                className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-                  mode === 'signup' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                className={`flex-1 rounded-[3px] py-1.5 text-xs font-bold transition ${
+                  mode === 'signup'
+                    ? 'bg-[#2f2618] text-[#f0c869]'
+                    : 'text-[#9d95a8] hover:text-[#efe9dc]'
                 }`}
               >
                 {lang === 'fr' ? 'Inscription' : 'Sign Up'}
@@ -140,7 +152,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
               {mode === 'signup' && (
                 <>
                   <div>
-                    <label className="text-xs font-medium text-slate-300">
+                    <label className="text-[11px] font-semibold text-[#9d95a8]">
                       {lang === 'fr' ? 'Nom du héros' : 'Hero name'}
                     </label>
                     <input
@@ -149,11 +161,11 @@ export function AuthModal({ onClose }: AuthModalProps) {
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="Aventurier"
-                      className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
+                      className="mt-1 w-full rounded-[4px] border border-[#ebe2d0]/15 bg-[#100e15] px-3 py-2 text-sm text-[#efe9dc] outline-none focus:border-[#d9a441]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-slate-300">
+                    <label className="text-[11px] font-semibold text-[#9d95a8]">
                       {lang === 'fr' ? 'Classe de départ' : 'Starting Class'}
                     </label>
                     <div className="mt-1.5 grid grid-cols-3 gap-2">
@@ -165,10 +177,10 @@ export function AuthModal({ onClose }: AuthModalProps) {
                             key={c}
                             type="button"
                             onClick={() => setHeroClass(c)}
-                            className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-xs font-semibold transition ${
+                            className={`flex flex-col items-center gap-1 rounded-[4px] border p-2 text-xs font-bold transition ${
                               active
-                                ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                                : 'border-slate-700 bg-slate-900/60 text-slate-400 hover:border-slate-500'
+                                ? 'border-[#f0c869] bg-[#2f2618] text-[#f0c869]'
+                                : 'border-[#ebe2d0]/12 bg-[#121017] text-[#9d95a8] hover:border-[#d9a441]/40'
                             }`}
                           >
                             <Icon className="h-4 w-4" />
@@ -182,19 +194,19 @@ export function AuthModal({ onClose }: AuthModalProps) {
               )}
 
               <div>
-                <label className="text-xs font-medium text-slate-300">Email</label>
+                <label className="text-[11px] font-semibold text-[#9d95a8]">Email</label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="hero@typingquest.gg"
-                  className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
+                  className="mt-1 w-full rounded-[4px] border border-[#ebe2d0]/15 bg-[#100e15] px-3 py-2 text-sm text-[#efe9dc] outline-none focus:border-[#d9a441]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-[11px] font-semibold text-[#9d95a8]">
                   {lang === 'fr' ? 'Mot de passe' : 'Password'}
                 </label>
                 <input
@@ -204,17 +216,17 @@ export function AuthModal({ onClose }: AuthModalProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••"
-                  className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
+                  className="mt-1 w-full rounded-[4px] border border-[#ebe2d0]/15 bg-[#100e15] px-3 py-2 text-sm text-[#efe9dc] outline-none focus:border-[#d9a441]"
                 />
               </div>
 
               {error && (
-                <div className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
+                <div className="rounded-[4px] border border-[#c9444c]/50 bg-[#c9444c]/15 px-3 py-2 text-xs text-[#f0a8ad]">
                   {error}
                 </div>
               )}
               {notice && (
-                <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200">
+                <div className="rounded-[4px] border border-[#3fa37a]/50 bg-[#3fa37a]/15 px-3 py-2 text-xs text-[#9be4c2]">
                   {notice}
                 </div>
               )}
@@ -222,7 +234,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
               <button
                 type="submit"
                 disabled={submitting || !isSupabaseConfigured}
-                className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+                className="rpg-btn-gold w-full py-2.5 text-xs font-bold uppercase tracking-wider"
               >
                 {submitting
                   ? '...'
@@ -239,7 +251,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="mt-3 w-full rounded-xl border border-slate-700 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800/70"
+              className="rpg-btn-ghost mt-3 w-full py-2 text-xs font-medium"
             >
               {lang === 'fr' ? 'Continuer en mode Invité' : 'Continue as Guest'}
             </button>

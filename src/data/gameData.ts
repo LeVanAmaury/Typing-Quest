@@ -1827,6 +1827,7 @@ export const UI_TEXT: Record<
   Lang,
   {
     navSanctuary: string;
+    navAdventure: string;
     navDaily: string;
     navTower: string;
     navWorldBoss: string;
@@ -1854,6 +1855,7 @@ export const UI_TEXT: Record<
 > = {
   fr: {
     navSanctuary: 'Sanctuaire',
+    navAdventure: 'Aventure',
     navDaily: 'Jour',
     navTower: 'Tour',
     navWorldBoss: 'Titan',
@@ -1880,6 +1882,7 @@ export const UI_TEXT: Record<
   },
   en: {
     navSanctuary: 'Sanctuary',
+    navAdventure: 'Adventure',
     navDaily: 'Daily',
     navTower: 'Spire',
     navWorldBoss: 'Titan',

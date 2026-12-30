@@ -45,11 +45,11 @@ export function HeroModel({
   const isUpgradedWeapon = weaponKey !== 'starter';
 
   const armorColor =
-    heroClass === 'Berserker' ? '#991b1b' : heroClass === 'Tank' ? '#334155' : '#4c1d95';
+    heroClass === 'Berserker' ? '#7f2329' : heroClass === 'Tank' ? '#363b4a' : '#3d2c63';
   const trimColor =
-    heroClass === 'Berserker' ? '#f59e0b' : heroClass === 'Tank' ? '#38bdf8' : '#22d3ee';
+    heroClass === 'Berserker' ? '#d9a441' : heroClass === 'Tank' ? '#d9a441' : '#b197fc';
   const cloakColor =
-    heroClass === 'Berserker' ? '#7f1d1d' : heroClass === 'Tank' ? '#1e3a8a' : '#312e81';
+    heroClass === 'Berserker' ? '#5e171c' : heroClass === 'Tank' ? '#24304a' : '#261b40';
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
@@ -220,37 +220,38 @@ export function HeroModel({
         {/* Torso */}
         <mesh position={[0, 0.92, 0]} castShadow>
           <boxGeometry args={[0.74, 0.78, 0.44]} />
-          <meshStandardMaterial color={armorColor} roughness={0.45} metalness={0.35} />
+          <meshStandardMaterial color={armorColor} roughness={0.48} metalness={0.35} flatShading />
         </mesh>
 
         {/* Belt / Chest Emblem */}
         <mesh position={[0, 0.65, 0]}>
           <boxGeometry args={[0.78, 0.14, 0.48]} />
-          <meshStandardMaterial color={trimColor} metalness={0.7} roughness={0.25} />
+          <meshStandardMaterial color={trimColor} metalness={0.75} roughness={0.25} flatShading />
         </mesh>
         <mesh position={[0, 0.96, 0.24]}>
           <octahedronGeometry args={[0.14, 0]} />
           <meshStandardMaterial
             color={trimColor}
             emissive={trimColor}
-            emissiveIntensity={1.2}
+            emissiveIntensity={1.1}
+            flatShading
           />
         </mesh>
 
         {/* Cape */}
         <mesh ref={capeRef} position={[0, 0.86, -0.28]} rotation={[0.18, 0, 0]} castShadow>
           <boxGeometry args={[0.68, 0.95, 0.08]} />
-          <meshStandardMaterial color={cloakColor} roughness={0.85} />
+          <meshStandardMaterial color={cloakColor} roughness={0.9} flatShading />
         </mesh>
 
         {/* Pauldrons */}
         <mesh position={[-0.5, 1.2, 0]} castShadow>
           <dodecahedronGeometry args={[0.22, 0]} />
-          <meshStandardMaterial color={trimColor} metalness={0.6} roughness={0.3} />
+          <meshStandardMaterial color={trimColor} metalness={0.65} roughness={0.3} flatShading />
         </mesh>
         <mesh position={[0.5, 1.2, 0]} castShadow>
           <dodecahedronGeometry args={[0.22, 0]} />
-          <meshStandardMaterial color={trimColor} metalness={0.6} roughness={0.3} />
+          <meshStandardMaterial color={trimColor} metalness={0.65} roughness={0.3} flatShading />
         </mesh>
 
         {/* Head */}

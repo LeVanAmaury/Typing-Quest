@@ -33,6 +33,7 @@ import type {
 import { BattleScene, type ProjectileEvent } from '../three/BattleScene';
 import type { HeroAnimState } from '../three/HeroModel';
 import type { MonsterAnimState } from '../three/MonsterModel';
+import { SegmentedBar } from './RpgPrimitives';
 
 interface WordChip {
   id: number;
@@ -58,11 +59,11 @@ interface CombatViewProps {
 }
 
 const SLOT_POSITIONS = [
-  { top: '20%', left: '46%' },
-  { top: '34%', left: '53%' },
-  { top: '52%', left: '49%' },
-  { top: '24%', left: '34%' },
-  { top: '62%', left: '41%' },
+  { top: '22%', left: '46%' },
+  { top: '36%', left: '54%' },
+  { top: '53%', left: '48%' },
+  { top: '25%', left: '34%' },
+  { top: '61%', left: '38%' },
 ];
 
 export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
@@ -451,7 +452,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       }
       spawnFloater(
         leftover > 0 ? `-${leftover}` : lang === 'fr' ? 'BLOQUÉ' : 'BLOCKED',
-        leftover > 0 ? '#f87171' : '#38bdf8',
+        leftover > 0 ? '#e06c75' : '#7cb8e8',
         'hero'
       );
 
@@ -463,7 +464,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           heroHpRef.current = reviveHp;
           setHeroHp(reviveHp);
           soundEngine.playLevelUp();
-          spawnFloater(lang === 'fr' ? 'PHÉNIX !' : 'PHOENIX!', '#fb923c', 'hero');
+          spawnFloater(lang === 'fr' ? 'PHÉNIX' : 'PHOENIX', '#f0c869', 'hero');
           return;
         }
         heroHpRef.current = nextHp;
@@ -493,17 +494,15 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     setTyped('');
     setLockedWordId(null);
 
-    // Record bestiary kill
     const killedId = enemyIdRef.current;
     killsRef.current[killedId] = (killsRef.current[killedId] ?? 0) + 1;
 
-    // Ink Vampire heal on enemy kill
     const vampStacks = getRelicStacks('ink_vampire');
     if (vampStacks > 0) {
       const heal = 20 * vampStacks;
       heroHpRef.current = Math.min(maxHp, heroHpRef.current + heal);
       setHeroHp(heroHpRef.current);
-      spawnFloater(`+${heal} HP`, '#f472b6', 'hero');
+      spawnFloater(`+${heal} PV`, '#5bc496', 'hero');
     }
 
     if (isEndless) {
@@ -568,8 +567,8 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         setBossEnraged(true);
         soundEngine.playBossPhase();
         spawnFloater(
-          lang === 'fr' ? 'PHASE 2 : FUREUR !' : 'PHASE 2: ENRAGE!',
-          '#ef4444',
+          lang === 'fr' ? 'PHASE II : FUREUR' : 'PHASE II: ENRAGE',
+          '#c9444c',
           'enemy'
         );
       }
@@ -600,10 +599,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setHeroShield(heroShieldRef.current);
       heroHpRef.current = Math.min(maxHp, heroHpRef.current + 25);
       setHeroHp(heroHpRef.current);
-      spawnFloater('+35 🛡️ +25 HP', '#38bdf8', 'hero');
+      spawnFloater('+35 SHD / +25 PV', '#7cb8e8', 'hero');
     } else if (profile.hero_class === 'Mage') {
       setTimeFrozenUntil(Date.now() + 5000);
-      spawnFloater(lang === 'fr' ? 'TEMPS FIGÉ !' : 'TIME WARP!', '#22d3ee', 'enemy');
+      spawnFloater(lang === 'fr' ? 'TEMPS FIGÉ' : 'TIME WARP', '#b197fc', 'enemy');
     }
 
     if (getRelicStacks('chronos_grace') > 0 && profile.hero_class !== 'Mage') {
@@ -619,17 +618,16 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     setProjectile({
       id: projSeqRef.current++,
       fromHero: true,
-      color: heroClassDef.accent,
+      color: '#b197fc',
       isSpell: true,
       isCrit: true,
     });
-    spawnFloater(`-${spellDmg}!`, heroClassDef.accent, 'enemy');
+    spawnFloater(`-${spellDmg}`, '#f0c869', 'enemy');
     applyEnemyDamage(spellDmg);
   }, [
     applyEnemyDamage,
     baseDamage,
     getRelicStacks,
-    heroClassDef.accent,
     lang,
     maxHp,
     profile.hero_class,
@@ -685,7 +683,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     const heal = Math.round(maxHp * 0.4);
     heroHpRef.current = Math.min(maxHp, heroHpRef.current + heal);
     setHeroHp(heroHpRef.current);
-    spawnFloater(`+${heal} HP`, '#34d399', 'hero');
+    spawnFloater(`+${heal} PV`, '#5bc496', 'hero');
     advanceToNextEncounter(relicCountsRef.current.room_shield ?? 0);
   };
 
@@ -766,7 +764,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         soundEngine.playHeal();
         heroHpRef.current = Math.min(maxHp, heroHpRef.current + 18);
         setHeroHp(heroHpRef.current);
-        spawnFloater('+18 HP', '#34d399', 'hero');
+        spawnFloater('+18 PV', '#5bc496', 'hero');
         return;
       }
 
@@ -781,7 +779,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       if (newCombo === 15) {
         soundEngine.playOverdrive();
         setOverdriveUntil(Date.now() + 8000);
-        spawnFloater('OVERDRIVE!', '#fbbf24', 'hero');
+        spawnFloater('OVERDRIVE', '#f0c869', 'hero');
       }
 
       const elapsedMins = Math.max(0.05, (Date.now() - startedAt) / 60000);
@@ -822,7 +820,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       if (chainStacks > 0 && newWords % 3 === 0) {
         const bolt = 28 * chainStacks;
         dmg += bolt;
-        spawnFloater(`⚡+${bolt}`, '#38bdf8', 'enemy');
+        spawnFloater(`+${bolt}`, '#7cb8e8', 'enemy');
       }
       dmg = Math.round(dmg);
 
@@ -831,7 +829,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         const healAmt = 8 * healStacks;
         heroHpRef.current = Math.min(maxHp, heroHpRef.current + healAmt);
         setHeroHp(heroHpRef.current);
-        spawnFloater(`+${healAmt} HP`, '#34d399', 'hero');
+        spawnFloater(`+${healAmt} PV`, '#5bc496', 'hero');
       }
 
       const frostStacks = getRelicStacks('frost_armor');
@@ -852,10 +850,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setProjectile({
         id: projSeqRef.current++,
         fromHero: true,
-        color: overdriveRef.current ? '#fbbf24' : isCrit ? '#fbbf24' : heroClassDef.color,
+        color: overdriveRef.current || isCrit ? '#f0c869' : '#d9a441',
         isCrit,
       });
-      spawnFloater(isCrit ? `CRIT -${dmg}!` : `-${dmg}`, isCrit ? '#fbbf24' : '#ffffff', 'enemy');
+      spawnFloater(isCrit ? `CRIT -${dmg}` : `-${dmg}`, isCrit ? '#f0c869' : '#efe9dc', 'enemy');
       applyEnemyDamage(dmg);
     },
     [
@@ -866,7 +864,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       correctKeys,
       critMult,
       getRelicStacks,
-      heroClassDef.color,
       maxHp,
       profile.hero_class,
       roomWordsCleared,
@@ -952,7 +949,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           window.setTimeout(() => setShakeUi(false), 200);
           if (getRelicStacks('mistake_forgiveness') > 0 && !mistakeUsedInRoom) {
             setMistakeUsedInRoom(true);
-            spawnFloater(lang === 'fr' ? 'Pardonné' : 'Forgiven', '#2dd4bf', 'hero');
+            spawnFloater(lang === 'fr' ? 'Pardonné' : 'Forgiven', '#79d4ac', 'hero');
           } else {
             setCombo(0);
           }
@@ -982,9 +979,15 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const liveAcc = totalKeys > 0 ? Math.round((correctKeys / totalKeys) * 100) : 100;
   const relicEntries = Object.entries(relicCounts) as [RelicEffectKey, number][];
 
+  const rarityBorder = (rarity: string) => {
+    if (rarity === 'epic') return 'border-[#d9a441]/65';
+    if (rarity === 'rare') return 'border-[#8b6fd6]/65';
+    return 'border-[#ebe2d0]/25';
+  };
+
   return (
     <div
-      className={`relative h-screen w-full overflow-hidden bg-[#090b12] ${
+      className={`relative h-screen w-full overflow-hidden bg-[#0d0c10] ${
         shakeUi ? 'animate-shake' : ''
       }`}
     >
@@ -1007,140 +1010,147 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         />
       </div>
 
-      {/* Top Combat HUD */}
-      <div className="absolute top-3 left-3 right-3 z-20 mx-auto max-w-6xl">
-        <div className="glass-panel rounded-2xl px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
-            {/* Hero Status */}
-            <div className="w-1/3 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="truncate text-white">
-                  {profile.username}
-                  {profile.ascension_level > 0 && (
-                    <span className="ml-1 text-amber-300">★{profile.ascension_level}</span>
-                  )}
-                </span>
-                <span className="flex items-center gap-2 font-mono-game">
-                  {heroShield > 0 && (
-                    <span className="flex items-center gap-0.5 text-sky-300">
-                      <Shield className="h-3 w-3" /> {heroShield}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-0.5 text-emerald-300">
-                    <Heart className="h-3 w-3" /> {heroHp}/{maxHp}
+      {/* Top gradient vignette for crisp HUD readability without enclosing box */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#0d0c10]/90 via-[#0d0c10]/45 to-transparent" />
+
+      {/* Sculpted Game HUD */}
+      <div className="absolute top-4 right-4 left-4 z-20 mx-auto max-w-6xl">
+        <div className="flex items-start justify-between gap-4 sm:gap-6">
+          {/* Left Hero Plate */}
+          <div className="w-[34%] max-w-xs space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2 text-xs font-bold">
+              <span className="font-fantasy truncate tracking-wide text-[#efe9dc]">
+                {profile.username}
+                {profile.ascension_level > 0 && (
+                  <span className="ml-1.5 text-[#d9a441]">*{profile.ascension_level}</span>
+                )}
+              </span>
+              <span className="flex shrink-0 items-center gap-2 font-mono-game text-[11px]">
+                {heroShield > 0 && (
+                  <span className="flex items-center gap-0.5 text-[#7cb8e8]">
+                    <Shield className="h-3 w-3" /> {heroShield}
                   </span>
+                )}
+                <span className="flex items-center gap-0.5 text-[#5bc496]">
+                  <Heart className="h-3 w-3" /> {heroHp}/{maxHp}
                 </span>
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-200"
-                  style={{ width: `${Math.max(0, Math.min(100, (heroHp / maxHp) * 100))}%` }}
+              </span>
+            </div>
+            <SegmentedBar
+              value={heroHp}
+              max={maxHp}
+              fillClass="bg-gradient-to-r from-[#2e8562] to-[#4cc08f]"
+              heightClass="h-3"
+              showTrail
+            />
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <SegmentedBar
+                  value={spellCharge}
+                  max={100}
+                  fillClass="bg-gradient-to-r from-[#6c52b5] to-[#a78bfa]"
+                  heightClass="h-1.5"
                 />
               </div>
-              <div className="flex items-center gap-2">
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-purple-500 to-cyan-400 transition-all"
-                    style={{ width: `${spellCharge}%` }}
-                  />
-                </div>
-                <button
-                  onClick={() => spellCharge >= 100 && void castClassSpell()}
-                  disabled={spellCharge < 100}
-                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold transition ${
-                    spellCharge >= 100
-                      ? 'animate-pulse bg-cyan-400 text-slate-950'
-                      : 'bg-slate-800 text-slate-500'
-                  }`}
-                >
-                  <Zap className="h-2.5 w-2.5" />
-                  {spellCharge >= 100 ? 'TAB' : `${spellCharge}%`}
-                </button>
-              </div>
-            </div>
-
-            {/* Center Room & Metrics */}
-            <div className="flex flex-col items-center text-center">
-              <div className="text-[10px] font-bold tracking-widest text-amber-300 uppercase">
-                {isWorldBoss
-                  ? `${config.title} • ${raidTimeLeft}s`
-                  : isEndless
-                  ? `${lang === 'fr' ? 'Étage' : 'Floor'} ${currentFloor}${currentFloor % 5 === 0 ? ' • BOSS' : ''}`
-                  : `${config.title} • ${roomIndex + 1}/${config.rooms.length}${
-                      (config.masteryTier ?? 1) > 1 ? ` • T${config.masteryTier}` : ''
-                    }`}
-              </div>
-              <div className="mt-0.5 flex items-center gap-3 font-mono-game text-xs font-bold">
-                <span className="text-amber-300">{liveWpm} WPM</span>
-                <span className="text-emerald-300">{liveAcc}%</span>
-                <span
-                  className={`flex items-center gap-0.5 ${
-                    overdrive ? 'animate-pulse text-amber-300' : 'text-orange-300'
-                  }`}
-                >
-                  <Flame className="h-3.5 w-3.5" /> x{combo}
-                  {overdrive && <span className="ml-1 text-[9px]">OVERDRIVE</span>}
-                </span>
-              </div>
-            </div>
-
-            {/* Enemy Status */}
-            <div className="w-1/3 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="font-mono-game text-fuchsia-300">
-                  {isWorldBoss ? `${totalDamageDealt} DMG` : `${enemyHp}/${enemyMaxHp}`}
-                </span>
-                <span className={enemyDef.isBoss ? 'truncate text-amber-300' : 'truncate text-white'}>
-                  {bossEnraged ? `🔥 ${enemyDef.name[lang]}` : enemyDef.name[lang]}
-                </span>
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className="ml-auto h-full rounded-full bg-gradient-to-l from-rose-500 to-orange-500 transition-all duration-200"
-                  style={{
-                    width: isWorldBoss
-                      ? `${Math.max(0, (raidTimeLeft / 60) * 100)}%`
-                      : `${Math.max(0, Math.min(100, (enemyHp / enemyMaxHp) * 100))}%`,
-                  }}
-                />
-              </div>
-              <div className="flex items-center justify-end gap-3">
-                <button
-                  onClick={() => setPaused((p) => !p)}
-                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-amber-300"
-                >
-                  <Pause className="h-3 w-3" /> Pause
-                </button>
-                <button
-                  onClick={onExit}
-                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-white"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                  {lang === 'fr' ? 'Quitter' : 'Leave'}
-                </button>
-              </div>
+              <button
+                onClick={() => spellCharge >= 100 && void castClassSpell()}
+                disabled={spellCharge < 100}
+                className={`inline-flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 font-mono-game text-[10px] font-bold transition ${
+                  spellCharge >= 100
+                    ? 'animate-pulse border border-[#f0c869] bg-[#d9a441] text-[#141008]'
+                    : 'border border-[#ebe2d0]/12 bg-[#15131b]/80 text-[#9d95a8]'
+                }`}
+              >
+                <Zap className="h-2.5 w-2.5" />
+                {spellCharge >= 100 ? 'TAB' : `${spellCharge}%`}
+              </button>
             </div>
           </div>
 
-          {relicEntries.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-700/40 pt-2">
-              {relicEntries.map(([rk, count]) => {
-                const r = RELICS[rk];
-                return (
-                  <span
-                    key={rk}
-                    className="rounded-md bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold"
-                    style={{ color: r.color }}
-                    title={r.desc[lang]}
-                  >
-                    {r.name[lang]}
-                    {count > 1 ? ` ×${count}` : ''}
-                  </span>
-                );
-              })}
+          {/* Center Minimal Crest */}
+          <div className="rpg-frame flex shrink-0 flex-col items-center px-4 py-1.5 text-center">
+            <div className="text-[10px] font-bold tracking-[0.16em] text-[#d9a441] uppercase">
+              {isWorldBoss
+                ? `${raidTimeLeft}s`
+                : isEndless
+                ? `${lang === 'fr' ? 'Ét.' : 'Fl.'} ${currentFloor}${currentFloor % 5 === 0 ? ' · BOSS' : ''}`
+                : `${roomIndex + 1} / ${config.rooms.length}${
+                    (config.masteryTier ?? 1) > 1 ? ` · T${config.masteryTier}` : ''
+                  }`}
             </div>
-          )}
+            <div className="mt-0.5 flex items-center gap-3 font-mono-game text-xs font-bold">
+              <span className="text-[#f0c869]">{liveWpm}</span>
+              <span className="text-[#5bc496]">{liveAcc}%</span>
+              <span
+                className={`flex items-center gap-0.5 ${
+                  overdrive ? 'text-[#f0c869]' : 'text-[#d98441]'
+                }`}
+              >
+                <Flame className="h-3 w-3" /> {combo}
+              </span>
+            </div>
+            {overdrive && (
+              <div className="mt-0.5 text-[9px] font-extrabold tracking-[0.2em] text-[#f0c869] uppercase">
+                Overdrive
+              </div>
+            )}
+          </div>
+
+          {/* Right Enemy Plate */}
+          <div className="w-[34%] max-w-xs space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2 text-xs font-bold">
+              <span className="shrink-0 font-mono-game text-[11px] text-[#e06c75]">
+                {isWorldBoss ? `${totalDamageDealt} DMG` : `${enemyHp}/${enemyMaxHp}`}
+              </span>
+              <span className="font-fantasy flex items-center gap-1 truncate tracking-wide text-[#efe9dc]">
+                {bossEnraged && <Flame className="h-3 w-3 shrink-0 text-[#c9444c]" />}
+                <span className="truncate">{enemyDef.name[lang]}</span>
+              </span>
+            </div>
+            <SegmentedBar
+              value={isWorldBoss ? raidTimeLeft : enemyHp}
+              max={isWorldBoss ? 60 : enemyMaxHp}
+              fillClass="bg-gradient-to-l from-[#9e2e37] to-[#d44d56]"
+              heightClass="h-3"
+              showTrail={!isWorldBoss}
+              alignRight
+            />
+            <div className="flex items-center justify-end gap-3 text-[10px] font-semibold">
+              <button
+                onClick={() => setPaused((p) => !p)}
+                className="inline-flex items-center gap-1 text-[#9d95a8] transition hover:text-[#f0c869]"
+              >
+                <Pause className="h-3 w-3" /> Pause
+              </button>
+              <button
+                onClick={onExit}
+                className="inline-flex items-center gap-1 text-[#9d95a8] transition hover:text-[#efe9dc]"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                {lang === 'fr' ? 'Quitter' : 'Leave'}
+              </button>
+            </div>
+          </div>
         </div>
+
+        {/* Compact Active Relics Strip */}
+        {relicEntries.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+            {relicEntries.map(([rk, count]) => {
+              const r = RELICS[rk];
+              return (
+                <span
+                  key={rk}
+                  className="rounded-[3px] border border-[#d9a441]/30 bg-[#15131b]/90 px-2 py-0.5 text-[10px] font-semibold text-[#efe9dc]"
+                  title={r.desc[lang]}
+                >
+                  <span style={{ color: r.color }}>{r.name[lang]}</span>
+                  {count > 1 ? ` ×${count}` : ''}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Floating Damage Numbers */}
@@ -1148,7 +1158,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         {floaters.map((f) => (
           <div
             key={f.id}
-            className="animate-pop-in font-mono-game absolute text-xl font-extrabold drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+            className="animate-pop-in font-mono-game absolute text-xl font-extrabold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
             style={{
               color: f.color,
               top: '38%',
@@ -1160,7 +1170,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         ))}
       </div>
 
-      {/* Floating Word Targets */}
+      {/* Runic Word Plaques */}
       {!relicDraft && !summary && !paused && (
         <div className="pointer-events-none absolute inset-0 z-10">
           {wordsOnScreen.map((chip) => {
@@ -1174,55 +1184,66 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             return (
               <div
                 key={chip.id}
-                className={`animate-pop-in absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border px-3.5 py-2 backdrop-blur-md transition ${
+                className={`runic-plaque animate-pop-in absolute -translate-x-1/2 -translate-y-1/2 rounded-[5px] border px-4 py-2 transition ${
                   chip.isHeal
-                    ? 'border-emerald-400 bg-emerald-950/90 shadow-[0_0_20px_rgba(52,211,153,0.45)]'
+                    ? 'border-[#3fa37a]'
                     : chip.isSpell
-                    ? 'border-amber-300 bg-amber-950/85 shadow-[0_0_24px_rgba(251,191,36,0.5)]'
+                    ? 'border-[#d9a441] shadow-[0_0_24px_rgba(217,164,65,0.4)]'
                     : urgent
-                    ? 'animate-urgent border-rose-500 bg-rose-950/90'
+                    ? 'animate-urgent border-[#c9444c]'
                     : isLocked
-                    ? 'border-emerald-400 bg-slate-900/95 shadow-[0_0_20px_rgba(52,211,153,0.4)]'
-                    : 'border-slate-500/60 bg-slate-950/85'
+                    ? 'border-[#f0c869] shadow-[0_0_20px_rgba(240,200,105,0.28)]'
+                    : 'border-[#d9a441]/35'
                 }`}
                 style={{ top: pos.top, left: pos.left }}
               >
                 {chip.isHeal && (
-                  <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-extrabold tracking-wider text-emerald-300 uppercase">
-                    <Heart className="h-2.5 w-2.5" /> {lang === 'fr' ? 'SOIN' : 'HEAL'}
+                  <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-bold tracking-[0.2em] text-[#5bc496] uppercase">
+                    <Heart className="h-2.5 w-2.5" /> {lang === 'fr' ? 'Soin' : 'Heal'}
                   </div>
                 )}
                 {chip.isSpell && (
-                  <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-extrabold tracking-wider text-amber-300 uppercase">
-                    <Sparkles className="h-2.5 w-2.5" /> {lang === 'fr' ? 'SORT' : 'SPELL'}
+                  <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-bold tracking-[0.2em] text-[#f0c869] uppercase">
+                    <Sparkles className="h-2.5 w-2.5" /> {lang === 'fr' ? 'Sort' : 'Spell'}
                   </div>
                 )}
                 <div className="font-mono-game text-lg font-bold tracking-wide sm:text-xl">
-                  <span className="text-emerald-400">{chip.text.slice(0, matchedLen)}</span>
-                  <span
-                    className={
-                      chip.isHeal
-                        ? 'text-emerald-200'
-                        : chip.isSpell
-                        ? 'text-amber-200'
-                        : 'text-white'
-                    }
-                  >
-                    {chip.text.slice(matchedLen)}
-                  </span>
+                  <span className="text-[#5bc496]">{chip.text.slice(0, matchedLen)}</span>
+                  {isLocked && matchedLen < chip.text.length ? (
+                    <>
+                      <span className="border-b-2 border-[#f0c869] text-[#f0c869]">
+                        {chip.text[matchedLen]}
+                      </span>
+                      <span className={chip.isSpell ? 'text-[#f6dc9b]' : 'text-[#efe9dc]'}>
+                        {chip.text.slice(matchedLen + 1)}
+                      </span>
+                    </>
+                  ) : (
+                    <span
+                      className={
+                        chip.isHeal
+                          ? 'text-[#a3e8c9]'
+                          : chip.isSpell
+                          ? 'text-[#f6dc9b]'
+                          : 'text-[#efe9dc]'
+                      }
+                    >
+                      {chip.text.slice(matchedLen)}
+                    </span>
+                  )}
                 </div>
-                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-800">
+                <div className="mt-1.5 h-[2px] w-full overflow-hidden bg-[#2b2636]">
                   <div
                     className={`h-full transition-all duration-100 ${
                       timeFrozen
-                        ? 'bg-cyan-400'
+                        ? 'bg-[#7cb8e8]'
                         : urgent
-                        ? 'bg-rose-500'
+                        ? 'bg-[#c9444c]'
                         : chip.isHeal
-                        ? 'bg-emerald-400'
+                        ? 'bg-[#3fa37a]'
                         : chip.isSpell
-                        ? 'bg-amber-400'
-                        : 'bg-emerald-400'
+                        ? 'bg-[#f0c869]'
+                        : 'bg-[#d9a441]'
                     }`}
                     style={{ width: `${remainingPct}%` }}
                   />
@@ -1233,18 +1254,19 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         </div>
       )}
 
-      {/* Bottom Live Typing Bar */}
+      {/* Bottom Live Input Bar */}
       {!relicDraft && !summary && !paused && (
-        <div className="pointer-events-none fixed bottom-6 left-4 right-4 z-20 mx-auto max-w-md">
-          <div className="glass-panel rounded-2xl px-5 py-3 text-center">
-            <div className="font-mono-game text-lg font-bold text-amber-300">
+        <div className="pointer-events-none fixed right-4 bottom-6 left-4 z-20 mx-auto max-w-md">
+          <div className="rpg-frame px-5 py-2.5 text-center">
+            <div className="font-mono-game text-base font-bold text-[#f0c869]">
               {typed || (
-                <span className="text-xs font-normal text-slate-400">
+                <span className="font-sans text-xs font-medium tracking-wide text-[#9d95a8]">
                   {lang === 'fr'
-                    ? 'Tapez les mots à l’écran pour attaquer !'
-                    : 'Type the words on screen to attack!'}
+                    ? 'Tapez les mots affichés pour frapper'
+                    : 'Type the runic words to strike'}
                 </span>
               )}
+              {typed && <span className="animate-caret ml-0.5 text-[#efe9dc]">|</span>}
             </div>
           </div>
         </div>
@@ -1252,22 +1274,26 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
       {/* Pause Overlay */}
       {paused && !summary && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="glass-panel animate-pop-in w-full max-w-xs rounded-2xl p-6 text-center">
-            <h2 className="font-fantasy text-2xl font-bold text-white">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0c10]/78 p-4 backdrop-blur-sm">
+          <div className="rpg-frame rpg-frame-ornate animate-pop-in w-full max-w-xs p-6 text-center">
+            <div className="text-[10px] font-bold tracking-[0.22em] text-[#d9a441] uppercase">
+              {lang === 'fr' ? 'Combat suspendu' : 'Battle Suspended'}
+            </div>
+            <h2 className="font-fantasy mt-1 text-2xl font-bold text-[#efe9dc]">
               {lang === 'fr' ? 'Pause' : 'Paused'}
             </h2>
-            <div className="mt-5 flex flex-col gap-2.5">
+            <div className="rpg-divider my-4" />
+            <div className="flex flex-col gap-2.5">
               <button
                 onClick={() => setPaused(false)}
-                className="flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
+                className="rpg-btn-gold flex items-center justify-center gap-2 py-2.5 text-xs font-bold uppercase tracking-wider"
               >
-                <Play className="h-4 w-4 fill-current" />
+                <Play className="h-3.5 w-3.5 fill-current" />
                 {lang === 'fr' ? 'Reprendre' : 'Resume'}
               </button>
               <button
                 onClick={onExit}
-                className="rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+                className="rpg-btn-ghost py-2.5 text-xs font-semibold"
               >
                 {lang === 'fr' ? 'Abandonner' : 'Abandon'}
               </button>
@@ -1276,23 +1302,24 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         </div>
       )}
 
-      {/* Roguelite Relic Draft / Endless Between-Floors Modal */}
+      {/* Tarot / Grimoire Relic Draft Modal */}
       {relicDraft && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="glass-panel animate-pop-in w-full max-w-2xl rounded-2xl p-6 text-center">
-            <div className="text-xs font-bold tracking-widest text-amber-300 uppercase">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0c10]/82 p-4 backdrop-blur-sm">
+          <div className="rpg-frame rpg-frame-ornate animate-pop-in w-full max-w-2xl p-6 text-center sm:p-7">
+            <div className="text-[10px] font-bold tracking-[0.22em] text-[#d9a441] uppercase">
               {isEndless
                 ? lang === 'fr'
-                  ? `Étage ${currentFloor} vaincu !`
-                  : `Floor ${currentFloor} Cleared!`
+                  ? `Étage ${currentFloor} vaincu`
+                  : `Floor ${currentFloor} Cleared`
                 : lang === 'fr'
-                ? 'Salle nettoyée !'
-                : 'Room Cleared!'}
+                ? 'Salle nettoyée'
+                : 'Room Cleared'}
             </div>
-            <h2 className="font-fantasy mt-1 text-3xl font-bold text-white">
+            <h2 className="font-fantasy mt-1 text-3xl font-bold text-[#efe9dc]">
               {lang === 'fr' ? 'Choisissez une Relique' : 'Choose a Relic'}
             </h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="rpg-divider mx-auto my-4 w-48" />
+            <div className="grid gap-3 sm:grid-cols-3">
               {relicDraft.map((rk) => {
                 const r = RELICS[rk];
                 const curStacks = relicCounts[rk] ?? 0;
@@ -1300,48 +1327,51 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                   <button
                     key={rk}
                     onClick={() => pickRelic(rk)}
-                    className="glass-card glass-card-hover flex flex-col items-center gap-2 rounded-2xl border border-slate-700 p-4 text-center"
+                    className={`rpg-card rpg-card-interactive flex flex-col items-center gap-2.5 border p-4 text-center ${rarityBorder(r.rarity)}`}
                   >
                     <div
-                      className="flex h-11 w-11 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: `${r.color}25`, color: r.color }}
+                      className="flex h-11 w-11 items-center justify-center rounded-[5px] border border-[#d9a441]/30 bg-[#121017]"
+                      style={{ color: r.color }}
                     >
                       <Sparkles className="h-5 w-5" />
                     </div>
-                    <div className="font-fantasy text-sm font-bold text-white">
+                    <div className="font-fantasy text-sm font-bold text-[#efe9dc]">
                       {r.name[lang]}
                       {curStacks > 0 && (
-                        <span className="ml-1 text-xs text-amber-300">
-                          (×{curStacks + 1})
+                        <span className="ml-1 font-mono-game text-xs text-[#f0c869]">
+                          ×{curStacks + 1}
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] font-bold uppercase" style={{ color: r.color }}>
+                    <div
+                      className="text-[9px] font-bold tracking-[0.18em] uppercase"
+                      style={{ color: r.color }}
+                    >
                       {r.rarity}
                     </div>
-                    <p className="text-xs text-slate-300">{r.desc[lang]}</p>
+                    <p className="text-xs leading-relaxed text-[#9d95a8]">{r.desc[lang]}</p>
                   </button>
                 );
               })}
             </div>
 
             {isEndless && (
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-slate-700/40 pt-4">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-[#d9a441]/20 pt-4">
                 <button
                   onClick={restAtCampfire}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
+                  className="rpg-btn-ghost inline-flex items-center gap-1.5 border-[#3fa37a]/45 px-4 py-2 text-xs font-bold text-[#79d4ac]"
                 >
                   <Heart className="h-3.5 w-3.5" />
                   {lang === 'fr' ? 'Repos au Feu (+40% PV)' : 'Campfire Rest (+40% HP)'}
                 </button>
                 <button
                   onClick={() => void finishRun(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25"
+                  className="rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#f0c869]"
                 >
                   <Trophy className="h-3.5 w-3.5" />
                   {lang === 'fr'
-                    ? `Encaisser & Quitter (Étage ${currentFloor})`
-                    : `Cash Out & Exit (Floor ${currentFloor})`}
+                    ? `Encaisser (Étage ${currentFloor})`
+                    : `Cash Out (Floor ${currentFloor})`}
                 </button>
               </div>
             )}
@@ -1351,80 +1381,85 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
       {/* Run Summary Modal */}
       {summary && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="glass-panel animate-pop-in w-full max-w-md rounded-2xl p-6 text-center">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0c10]/85 p-4 backdrop-blur-sm">
+          <div className="rpg-frame rpg-frame-ornate animate-pop-in w-full max-w-md p-6 text-center">
             <Trophy
-              className={`mx-auto h-11 w-11 ${
-                summary.victory ? 'text-amber-400' : 'text-rose-400'
+              className={`mx-auto h-10 w-10 ${
+                summary.victory ? 'text-[#f0c869]' : 'text-[#c9444c]'
               }`}
             />
-            <h2 className="font-fantasy mt-2 text-3xl font-bold text-white">
+            <h2 className="font-fantasy mt-2 text-3xl font-bold text-[#efe9dc]">
               {isWorldBoss
                 ? lang === 'fr'
-                  ? 'Assaut terminé !'
-                  : 'Raid Complete!'
+                  ? 'Assaut terminé'
+                  : 'Raid Complete'
                 : isEndless
                 ? lang === 'fr'
-                  ? `Étage ${summary.highestFloor ?? 0} atteint !`
-                  : `Reached Floor ${summary.highestFloor ?? 0}!`
+                  ? `Étage ${summary.highestFloor ?? 0} atteint`
+                  : `Reached Floor ${summary.highestFloor ?? 0}`
                 : summary.victory
                 ? lang === 'fr'
-                  ? 'Victoire !'
-                  : 'Victory!'
+                  ? 'Victoire'
+                  : 'Victory'
                 : lang === 'fr'
-                ? 'Défaite...'
-                : 'Defeated...'}
+                ? 'Défaite'
+                : 'Defeated'}
             </h2>
             {summary.masteryCleared && (
-              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-purple-500/20 px-3 py-1 text-xs font-bold text-purple-200 ring-1 ring-purple-400/40">
-                ★ {lang === 'fr' ? `Tier ${summary.masteryCleared} maîtrisé !` : `Tier ${summary.masteryCleared} Mastered!`}
+              <div className="mt-2 inline-block rounded-[3px] border border-[#8b6fd6]/50 bg-[#8b6fd6]/15 px-3 py-1 text-[11px] font-bold text-[#c4b5fd]">
+                {lang === 'fr'
+                  ? `Tier ${summary.masteryCleared} maîtrisé`
+                  : `Tier ${summary.masteryCleared} Mastered`}
               </div>
             )}
             {summary.leveledUp && (
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300 ring-1 ring-amber-400/40">
-                <Sparkles className="h-3.5 w-3.5" />
+              <div className="mt-2 ml-1 inline-flex items-center gap-1 rounded-[3px] border border-[#d9a441]/50 bg-[#d9a441]/15 px-3 py-1 text-[11px] font-bold text-[#f0c869]">
+                <Sparkles className="h-3 w-3" />
                 {lang === 'fr'
-                  ? `Niveau ${summary.newLevel} atteint ! +1 pt`
-                  : `Reached Level ${summary.newLevel}! +1 pt`}
+                  ? `Niveau ${summary.newLevel} (+1 pt)`
+                  : `Level ${summary.newLevel} (+1 pt)`}
               </div>
             )}
 
-            <div className="mt-5 grid grid-cols-3 gap-2">
-              <div className="rounded-xl bg-slate-900/80 p-3">
-                <div className="text-[10px] text-slate-400">
+            <div className="rpg-divider my-4" />
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rpg-card p-3">
+                <div className="text-[10px] tracking-wider text-[#9d95a8] uppercase">
                   {summary.totalDamageDealt !== undefined ? 'DMG' : 'WPM'}
                 </div>
-                <div className="font-mono-game text-xl font-bold text-amber-300">
+                <div className="font-mono-game text-xl font-bold text-[#f0c869]">
                   {summary.totalDamageDealt !== undefined
                     ? summary.totalDamageDealt
                     : summary.wpm}
                 </div>
               </div>
-              <div className="rounded-xl bg-slate-900/80 p-3">
-                <div className="text-[10px] text-slate-400">
-                  {lang === 'fr' ? 'Précision' : 'Acc'}
+              <div className="rpg-card p-3">
+                <div className="text-[10px] tracking-wider text-[#9d95a8] uppercase">
+                  {lang === 'fr' ? 'Préc.' : 'Acc'}
                 </div>
-                <div className="font-mono-game text-xl font-bold text-emerald-300">
+                <div className="font-mono-game text-xl font-bold text-[#5bc496]">
                   {summary.accuracy}%
                 </div>
               </div>
-              <div className="rounded-xl bg-slate-900/80 p-3">
-                <div className="text-[10px] text-slate-400">Combo</div>
-                <div className="font-mono-game text-xl font-bold text-orange-300">
-                  x{summary.maxCombo}
+              <div className="rpg-card p-3">
+                <div className="text-[10px] tracking-wider text-[#9d95a8] uppercase">Combo</div>
+                <div className="font-mono-game text-xl font-bold text-[#efe9dc]">
+                  ×{summary.maxCombo}
                 </div>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-center gap-4 text-sm font-bold">
-              <span className="text-sky-300">+{summary.xpEarned} XP</span>
-              <span className="text-amber-300">+{summary.goldEarned} Or</span>
-              <span className="text-purple-300">+{summary.inkEarned} Encre</span>
+            <div className="mt-3 flex items-center justify-center gap-4 font-mono-game text-xs font-bold">
+              <span className="text-[#7cb8e8]">+{summary.xpEarned} XP</span>
+              <span className="text-[#f0c869]">+{summary.goldEarned} Or</span>
+              <span className="text-[#b197fc]">+{summary.inkEarned} Encre</span>
             </div>
 
             {summary.lootItemKey && (
-              <div className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/15 p-2.5 text-xs font-bold text-amber-200">
-                🎉 {lang === 'fr' ? 'Nouveau butin :' : 'New Loot:'}{' '}
+              <div className="mt-3 flex items-center justify-center gap-1.5 rounded-[4px] border border-[#d9a441]/45 bg-[#d9a441]/10 px-3 py-2 text-xs font-bold text-[#f0c869]">
+                <Sparkles className="h-3.5 w-3.5" />
+                {lang === 'fr' ? 'Butin :' : 'Loot:'}{' '}
                 {getShopItem(summary.lootItemKey)?.name[lang] ?? summary.lootItemKey}
               </div>
             )}
@@ -1432,15 +1467,15 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             <div className="mt-5 flex gap-3">
               <button
                 onClick={onExit}
-                className="flex-1 rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                className="rpg-btn-ghost flex-1 py-2.5 text-xs font-semibold"
               >
                 {lang === 'fr' ? 'Sanctuaire' : 'Sanctuary'}
               </button>
               <button
                 onClick={onReplay}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 text-sm font-bold text-slate-950 hover:brightness-110"
+                className="rpg-btn-gold flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold"
               >
-                <RotateCcw className="h-4 w-4" />
+                <RotateCcw className="h-3.5 w-3.5" />
                 {lang === 'fr' ? 'Rejouer' : 'Replay'}
               </button>
             </div>

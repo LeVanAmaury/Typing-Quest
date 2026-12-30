@@ -4,21 +4,18 @@ import { WORDLISTS } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import { soundEngine } from '../../lib/sound';
 import type { Lang, WordPool } from '../../types/game';
+import { PageHeader, StatBadge } from './RpgPrimitives';
 
 function generateWords(lang: Lang, pool: WordPool, count = 48): string[] {
   const src = WORDLISTS[lang][pool];
   if (pool === 'quotes') {
     const out: string[] = [];
     const offset = Math.floor(Math.random() * src.length);
-    for (let i = 0; i < count; i++) {
-      out.push(src[(offset + i) % src.length]);
-    }
+    for (let i = 0; i < count; i++) out.push(src[(offset + i) % src.length]);
     return out;
   }
   const out: string[] = [];
-  for (let i = 0; i < count; i++) {
-    out.push(src[Math.floor(Math.random() * src.length)]);
-  }
+  for (let i = 0; i < count; i++) out.push(src[Math.floor(Math.random() * src.length)]);
   return out;
 }
 
@@ -28,7 +25,9 @@ export function TrainingView() {
   const [pool, setPool] = useState<WordPool>('simple');
   const [duration, setDuration] = useState<30 | 60 | 0>(30);
 
-  const [words, setWords] = useState<string[]>(() => generateWords(profile.preferred_lang, 'simple', 55));
+  const [words, setWords] = useState<string[]>(() =>
+    generateWords(profile.preferred_lang, 'simple', 55)
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [typed, setTyped] = useState('');
   const [correctChars, setCorrectChars] = useState(0);
@@ -59,7 +58,6 @@ export function TrainingView() {
     [practiceLang, pool, duration]
   );
 
-  // Timer tick (skipped in Zen / duration=0 mode)
   useEffect(() => {
     if (!startedAt || finished || duration === 0) return;
     const id = window.setInterval(() => {
@@ -74,9 +72,8 @@ export function TrainingView() {
     return () => window.clearInterval(id);
   }, [startedAt, finished, duration]);
 
-  // Save result when finished
   useEffect(() => {
-    if (!finished || !startedAt) return;
+    if (!finished || !startedAt || duration === 0) return;
     const mins = duration / 60;
     const wpm = Math.round(correctChars / 5 / mins);
     const acc = totalChars > 0 ? Math.min(100, (correctChars / totalChars) * 100) : 100;
@@ -96,12 +93,11 @@ export function TrainingView() {
       goldEarned,
       inkEarned: Math.max(2, Math.floor(completedWords / 6)),
     }).then((res) => {
-      showToast(`+${res.xpEarned} XP • +${res.goldEarned} Or`);
+      showToast(`+${res.xpEarned} XP · +${res.goldEarned} Or`);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished]);
 
-  // Global keyboard handler (Monkeytype feel)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -164,33 +160,35 @@ export function TrainingView() {
   const liveWpm = startedAt ? Math.round(correctChars / 5 / elapsedMins) : 0;
   const liveAcc = totalChars > 0 ? Math.round((correctChars / totalChars) * 100) : 100;
 
-  const recentChartData = useMemo(() => {
-    return [...runHistory]
-      .filter((r) => r.wpm > 0)
-      .slice(0, 12)
-      .reverse();
-  }, [runHistory]);
+  const recentChartData = useMemo(
+    () =>
+      [...runHistory]
+        .filter((r) => r.wpm > 0)
+        .slice(0, 12)
+        .reverse(),
+    [runHistory]
+  );
 
   const windowStart = Math.max(0, currentIndex - 6);
   const visibleWords = words.slice(windowStart, windowStart + 34);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 pt-20 pb-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-fantasy text-3xl font-bold text-white">
-            {lang === 'fr' ? 'Mode Entraînement' : 'Training Mode'}
-          </h1>
-          <p className="mt-1 text-xs text-slate-400">
-            {lang === 'fr'
-              ? 'Tapez directement au clavier (aucun clic requis). Tab pour recommencer.'
-              : 'Just start typing (no click required). Press Tab to restart.'}
-          </p>
-        </div>
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pt-22 pb-24 md:pb-14">
+      <PageHeader
+        compact
+        kicker={lang === 'fr' ? 'Entraînement Zen' : 'Zen Practice'}
+        title={lang === 'fr' ? 'Salle de Frappe' : 'Scriptorium'}
+        subtitle={
+          lang === 'fr'
+            ? 'Tapez directement au clavier sans cliquer. Appuyez sur Tab pour recommencer.'
+            : 'Just start typing without clicking. Press Tab to restart.'
+        }
+      />
 
-        {/* Options */}
+      {/* Minimalist Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl bg-slate-900/90 p-1 text-xs">
+          <div className="flex rounded-[4px] border border-[#ebe2d0]/12 bg-[#15131b] p-0.5 text-[11px]">
             {(['fr', 'en'] as Lang[]).map((l) => (
               <button
                 key={l}
@@ -198,8 +196,10 @@ export function TrainingView() {
                   setPracticeLang(l);
                   reset(l, pool, duration);
                 }}
-                className={`rounded-lg px-2.5 py-1 font-bold uppercase ${
-                  practiceLang === l ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                className={`rounded-[3px] px-2.5 py-1 font-bold uppercase transition ${
+                  practiceLang === l
+                    ? 'bg-[#d9a441] text-[#141008]'
+                    : 'text-[#9d95a8] hover:text-[#efe9dc]'
                 }`}
               >
                 {l}
@@ -207,32 +207,36 @@ export function TrainingView() {
             ))}
           </div>
 
-          <div className="flex rounded-xl bg-slate-900/90 p-1 text-xs">
-            {(['simple', 'punctuation', 'numbers', 'code', 'quotes', 'long_words'] as WordPool[]).map((p) => (
-              <button
-                key={p}
-                onClick={() => {
-                  setPool(p);
-                  reset(practiceLang, p, duration);
-                }}
-                className={`rounded-lg px-2.5 py-1 font-semibold capitalize ${
-                  pool === p ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {p === 'quotes'
-                  ? lang === 'fr'
-                    ? 'phrases'
-                    : 'quotes'
-                  : p === 'long_words'
-                  ? lang === 'fr'
-                    ? 'longs'
-                    : 'long'
-                  : p}
-              </button>
-            ))}
+          <div className="flex flex-wrap rounded-[4px] border border-[#ebe2d0]/12 bg-[#15131b] p-0.5 text-[11px]">
+            {(['simple', 'punctuation', 'numbers', 'code', 'quotes', 'long_words'] as WordPool[]).map(
+              (p) => (
+                <button
+                  key={p}
+                  onClick={() => {
+                    setPool(p);
+                    reset(practiceLang, p, duration);
+                  }}
+                  className={`rounded-[3px] px-2.5 py-1 font-semibold capitalize transition ${
+                    pool === p
+                      ? 'bg-[#2f2618] text-[#f0c869]'
+                      : 'text-[#9d95a8] hover:text-[#efe9dc]'
+                  }`}
+                >
+                  {p === 'quotes'
+                    ? lang === 'fr'
+                      ? 'phrases'
+                      : 'quotes'
+                    : p === 'long_words'
+                    ? lang === 'fr'
+                      ? 'longs'
+                      : 'long'
+                    : p}
+                </button>
+              )
+            )}
           </div>
 
-          <div className="flex rounded-xl bg-slate-900/90 p-1 text-xs">
+          <div className="flex rounded-[4px] border border-[#ebe2d0]/12 bg-[#15131b] p-0.5 text-[11px]">
             {([30, 60, 0] as const).map((d) => (
               <button
                 key={d}
@@ -240,8 +244,10 @@ export function TrainingView() {
                   setDuration(d);
                   reset(practiceLang, pool, d);
                 }}
-                className={`rounded-lg px-2.5 py-1 font-mono-game font-bold ${
-                  duration === d ? 'bg-purple-500 text-white' : 'text-slate-400 hover:text-white'
+                className={`rounded-[3px] px-2.5 py-1 font-mono-game font-bold transition ${
+                  duration === d
+                    ? 'bg-[#2f2618] text-[#f0c869]'
+                    : 'text-[#9d95a8] hover:text-[#efe9dc]'
                 }`}
               >
                 {d === 0 ? 'Zen' : `${d}s`}
@@ -251,73 +257,61 @@ export function TrainingView() {
         </div>
       </div>
 
-      {/* Live Metrics */}
+      {/* Metrics */}
       <div className="grid grid-cols-4 gap-3 sm:max-w-lg">
-        <div className="glass-card rounded-xl p-3 text-center">
-          <div className="text-[10px] font-semibold text-slate-400 uppercase">WPM</div>
-          <div className="font-mono-game text-2xl font-bold text-amber-300">{liveWpm}</div>
-        </div>
-        <div className="glass-card rounded-xl p-3 text-center">
-          <div className="text-[10px] font-semibold text-slate-400 uppercase">
-            {lang === 'fr' ? 'Précision' : 'Accuracy'}
-          </div>
-          <div className="font-mono-game text-2xl font-bold text-emerald-300">{liveAcc}%</div>
-        </div>
-        <div className="glass-card rounded-xl p-3 text-center">
-          <div className="text-[10px] font-semibold text-slate-400 uppercase">
-            {duration === 0 ? 'Mode' : lang === 'fr' ? 'Temps' : 'Time'}
-          </div>
-          <div className="font-mono-game text-2xl font-bold text-cyan-300">
-            {duration === 0 ? '∞' : `${timeLeft}s`}
-          </div>
-        </div>
-        <div className="glass-card rounded-xl p-3 text-center">
-          <div className="text-[10px] font-semibold text-slate-400 uppercase">Record</div>
-          <div className="font-mono-game text-2xl font-bold text-purple-300">
-            {profile.best_wpm}
-          </div>
-        </div>
+        <StatBadge label="WPM" value={liveWpm} accent="#f0c869" />
+        <StatBadge
+          label={lang === 'fr' ? 'Préc.' : 'Acc'}
+          value={`${liveAcc}%`}
+          accent="#5bc496"
+        />
+        <StatBadge
+          label={duration === 0 ? 'Mode' : lang === 'fr' ? 'Temps' : 'Time'}
+          value={duration === 0 ? '∞' : `${timeLeft}s`}
+          accent="#efe9dc"
+        />
+        <StatBadge label="Record" value={profile.best_wpm} accent="#b197fc" />
       </div>
 
       {/* Word Stream */}
-      <div className="glass-panel rounded-2xl p-6 sm:p-8">
+      <div className="rpg-frame rpg-frame-ornate p-6 sm:p-9">
         {finished ? (
           <div className="flex flex-col items-center gap-4 py-6 text-center">
-            <Sparkles className="h-9 w-9 text-amber-400" />
-            <h2 className="font-fantasy text-2xl font-bold text-white">
-              {lang === 'fr' ? 'Session terminée !' : 'Session complete!'}
+            <Sparkles className="h-8 w-8 text-[#f0c869]" />
+            <h2 className="font-fantasy text-2xl font-bold text-[#efe9dc]">
+              {lang === 'fr' ? 'Session achevée' : 'Session complete'}
             </h2>
             <div className="flex gap-8">
               <div>
-                <div className="text-xs text-slate-400">WPM</div>
-                <div className="font-mono-game text-3xl font-bold text-amber-300">{liveWpm}</div>
+                <div className="text-[11px] text-[#9d95a8]">WPM</div>
+                <div className="font-mono-game text-3xl font-bold text-[#f0c869]">{liveWpm}</div>
               </div>
               <div>
-                <div className="text-xs text-slate-400">
+                <div className="text-[11px] text-[#9d95a8]">
                   {lang === 'fr' ? 'Précision' : 'Accuracy'}
                 </div>
-                <div className="font-mono-game text-3xl font-bold text-emerald-300">{liveAcc}%</div>
+                <div className="font-mono-game text-3xl font-bold text-[#5bc496]">{liveAcc}%</div>
               </div>
               <div>
-                <div className="text-xs text-slate-400">
+                <div className="text-[11px] text-[#9d95a8]">
                   {lang === 'fr' ? 'Mots' : 'Words'}
                 </div>
-                <div className="font-mono-game text-3xl font-bold text-cyan-300">
+                <div className="font-mono-game text-3xl font-bold text-[#efe9dc]">
                   {completedWords}
                 </div>
               </div>
             </div>
             <button
               onClick={() => reset()}
-              className="mt-2 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-110"
+              className="rpg-btn-gold mt-2 inline-flex items-center gap-2 px-6 py-2.5 text-xs font-bold uppercase tracking-wider"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-3.5 w-3.5" />
               {lang === 'fr' ? 'Nouvelle session' : 'New Session'}
             </button>
           </div>
         ) : (
           <>
-            <div className="font-mono-game flex min-h-[120px] flex-wrap content-start gap-x-3 gap-y-2.5 text-xl leading-relaxed sm:text-2xl">
+            <div className="font-mono-game flex min-h-[132px] flex-wrap content-start gap-x-3.5 gap-y-3 text-xl leading-relaxed sm:text-2xl">
               {visibleWords.map((word, idx) => {
                 const absIndex = windowStart + idx;
                 const isActive = absIndex === currentIndex;
@@ -329,10 +323,10 @@ export function TrainingView() {
                       key={absIndex}
                       className={
                         status === 'correct'
-                          ? 'text-slate-500'
+                          ? 'text-[#5b5466]'
                           : status === 'wrong'
-                          ? 'text-rose-400 line-through'
-                          : 'text-slate-300/80'
+                          ? 'text-[#c9444c] line-through'
+                          : 'text-[#a69eb3]'
                       }
                     >
                       {word}
@@ -343,13 +337,13 @@ export function TrainingView() {
                 return (
                   <span
                     key={absIndex}
-                    className="rounded-md bg-amber-500/15 px-1.5 ring-1 ring-amber-400/35"
+                    className="rounded-[3px] border-b-2 border-[#d9a441] bg-[#d9a441]/10 px-1"
                   >
                     {word.split('').map((ch, ci) => {
                       const typedChar = typed[ci];
-                      let cls = 'text-slate-200';
+                      let cls = 'text-[#efe9dc]';
                       if (typedChar !== undefined) {
-                        cls = typedChar === ch ? 'text-emerald-400' : 'text-rose-400 underline';
+                        cls = typedChar === ch ? 'text-[#5bc496]' : 'text-[#e06c75] underline';
                       }
                       return (
                         <span key={ci} className={cls}>
@@ -358,20 +352,22 @@ export function TrainingView() {
                       );
                     })}
                     {typed.length > word.length && (
-                      <span className="text-rose-500">{typed.slice(word.length)}</span>
+                      <span className="text-[#c9444c]">{typed.slice(word.length)}</span>
                     )}
                   </span>
                 );
               })}
             </div>
 
-            <div className="mt-6 flex items-center justify-between border-t border-slate-700/40 pt-4">
-              <div className="font-mono-game text-xs text-slate-400">
+            <div className="rpg-divider mt-6" />
+            <div className="mt-4 flex items-center justify-between">
+              <div className="font-mono-game text-xs text-[#9d95a8]">
                 {typed || (lang === 'fr' ? 'Commencez à taper...' : 'Start typing...')}
+                <span className="animate-caret ml-0.5 text-[#f0c869]">|</span>
               </div>
               <button
                 onClick={() => reset()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-amber-400/40 hover:text-amber-300"
+                className="rpg-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 {lang === 'fr' ? 'Réinitialiser' : 'Restart'}
@@ -382,17 +378,17 @@ export function TrainingView() {
       </div>
 
       {/* Progression Chart */}
-      <div className="glass-panel rounded-2xl p-5">
+      <div className="rpg-frame p-5">
         <div className="mb-3 flex items-center gap-2">
-          <TrendingUp className="h-4.5 w-4.5 text-emerald-400" />
-          <h2 className="font-fantasy text-base font-bold text-white">
-            {lang === 'fr' ? 'Progression WPM récente' : 'Recent WPM Progression'}
+          <TrendingUp className="h-4 w-4 text-[#d9a441]" />
+          <h2 className="font-fantasy text-base font-bold text-[#efe9dc]">
+            {lang === 'fr' ? 'Courbe WPM récente' : 'Recent WPM Trend'}
           </h2>
         </div>
         {recentChartData.length < 2 ? (
-          <div className="py-6 text-center text-xs text-slate-400">
+          <div className="py-6 text-center text-xs text-[#9d95a8]">
             {lang === 'fr'
-              ? 'Complétez au moins 2 sessions pour afficher votre courbe de progression.'
+              ? 'Complétez au moins 2 sessions pour afficher votre progression.'
               : 'Finish at least 2 sessions to unlock your WPM trend chart.'}
           </div>
         ) : (
@@ -422,15 +418,29 @@ function WpmSparkline({ data }: { data: number[] }) {
     <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full overflow-visible">
       <defs>
         <linearGradient id="wpmGrad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#34d399" />
-          <stop offset="100%" stopColor="#fbbf24" />
+          <stop offset="0%" stopColor="#3fa37a" />
+          <stop offset="100%" stopColor="#f0c869" />
         </linearGradient>
       </defs>
-      <path d={path} fill="none" stroke="url(#wpmGrad)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d={path}
+        fill="none"
+        stroke="url(#wpmGrad)"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={p.x} cy={p.y} r="4.5" fill="#fbbf24" />
-          <text x={p.x} y={p.y - 10} textAnchor="middle" fill="#cbd5e1" fontSize="11" fontFamily="JetBrains Mono">
+          <circle cx={p.x} cy={p.y} r="4" fill="#15131b" stroke="#f0c869" strokeWidth="2" />
+          <text
+            x={p.x}
+            y={p.y - 10}
+            textAnchor="middle"
+            fill="#efe9dc"
+            fontSize="11"
+            fontFamily="JetBrains Mono"
+          >
             {p.val}
           </text>
         </g>
