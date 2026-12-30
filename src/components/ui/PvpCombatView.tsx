@@ -14,9 +14,9 @@ import {
 import { BIOMES, CLASSES, getPvpClassStats } from '../../data/gameData';
 import { SPELL_WORDS, WORDLISTS } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
+import { openRoomSse, pvpRoomApi } from '../../lib/pvpSse';
 import { createSeededRng } from '../../lib/seededRandom';
 import { soundEngine } from '../../lib/sound';
-import { supabase } from '../../lib/supabase';
 import type { PvpMatchConfig, PvpResultSummary } from '../../types/game';
 import { PvpArenaScene, type PvpProjectileEvent } from '../three/PvpArenaScene';
 import type { HeroAnimState } from '../three/HeroModel';
@@ -101,7 +101,7 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
   const maxComboRef = useRef(0);
   const overdriveRef = useRef(false);
   const suddenDeathRef = useRef(false);
-  const leaveTimerRef = useRef<number | null>(null);
+  const sseRef = useRef<{ close: () => void; getLastId: () => number } | null>(null);
 
   const [myHp, setMyHp] = useState(myStats.maxHp);
   const [myShield, setMyShield] = useState(myStats.initialShield);
@@ -194,13 +194,30 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
     [cursePool, lang, setWordsSync, spawnFloater]
   );
 
+  const sendPvpEvent = useCallback(
+    (
+      eventType: 'duel_hit' | 'duel_curse' | 'duel_hp' | 'duel_ko' | 'duel_forfeit',
+      payload: Record<string, unknown>
+    ) => {
+      if (config.isBot) return;
+      void pvpRoomApi({
+        action: 'event',
+        code: config.roomCode,
+        peerId: config.me.peerId,
+        eventType,
+        payload,
+      });
+    },
+    [config.isBot, config.me.peerId, config.roomCode]
+  );
+
   const finishDuel = useCallback(
     async (victory: boolean, byForfeit = false, overrideOppWpm?: number) => {
       if (endedRef.current) return;
       endedRef.current = true;
-      if (leaveTimerRef.current !== null) {
-        window.clearTimeout(leaveTimerRef.current);
-        leaveTimerRef.current = null;
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
       }
       setWordsSync(() => []);
       setLeftAnim(victory ? 'victory' : 'hit');
@@ -276,129 +293,116 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
         const nextHp = Math.max(0, myHpRef.current - leftover);
         myHpRef.current = nextHp;
         setMyHp(nextHp);
-        if (!config.isBot && config.channel) {
-          void config.channel.send({
-            type: 'broadcast',
-            event: 'duel_hp',
-            payload: {
-              senderPeerId: config.me.peerId,
-              hp: nextHp,
-              shield: myShieldRef.current,
-              wpm: myWpmRef.current,
-              combo: comboRef.current,
-            },
+        if (!config.isBot) {
+          sendPvpEvent('duel_hp', {
+            senderPeerId: config.me.peerId,
+            hp: nextHp,
+            shield: myShieldRef.current,
+            wpm: myWpmRef.current,
+            combo: comboRef.current,
           });
         }
         if (nextHp <= 0) {
-          if (!config.isBot && config.channel) {
-            void config.channel.send({
-              type: 'broadcast',
-              event: 'duel_ko',
-              payload: {
-                senderPeerId: config.me.peerId,
-                loserWpm: myWpmRef.current,
-              },
+          if (!config.isBot) {
+            sendPvpEvent('duel_ko', {
+              senderPeerId: config.me.peerId,
+              loserWpm: myWpmRef.current,
             });
           }
           void finishDuel(false);
         }
       }
     },
-    [config, finishDuel, lang, pushProjectile, spawnFloater, triggerLeftAnim, triggerRightAnim]
+    [config.isBot, config.me.peerId, finishDuel, lang, pushProjectile, sendPvpEvent, spawnFloater, triggerLeftAnim, triggerRightAnim]
   );
 
-  // Realtime Broadcast & Presence listeners (online mode)
+  // Live SSE Event Stream listener (online mode — zero WebSockets)
   useEffect(() => {
-    if (config.isBot || !config.channel) return;
-    const ch = config.channel;
+    if (config.isBot) return;
 
-    ch.on('broadcast', { event: 'duel_hit' }, ({ payload }) => {
-      const p = payload as {
-        senderPeerId: string;
-        dmg: number;
-        isCrit?: boolean;
-        isSpell?: boolean;
-        wpm?: number;
-        combo?: number;
-        senderHp?: number;
-        senderShield?: number;
-        overdrive?: boolean;
-      };
-      if (!p || p.senderPeerId === config.me.peerId || endedRef.current) return;
-      if (typeof p.wpm === 'number') {
-        oppWpmRef.current = Math.min(240, Math.round(p.wpm));
-        setOppWpm(oppWpmRef.current);
-      }
-      if (typeof p.combo === 'number') setOppCombo(p.combo);
-      if (typeof p.senderHp === 'number') {
-        oppHpRef.current = Math.max(0, Math.min(oppStats.maxHp, p.senderHp));
-        setOppHp(oppHpRef.current);
-      }
-      if (typeof p.senderShield === 'number') {
-        oppShieldRef.current = Math.max(0, p.senderShield);
-        setOppShield(oppShieldRef.current);
-      }
-      setOppOverdrive(Boolean(p.overdrive));
-      applyLocalDamage(p.dmg, true, Boolean(p.isSpell), Boolean(p.isCrit));
-    })
-      .on('broadcast', { event: 'duel_curse' }, ({ payload }) => {
-        const p = payload as { senderPeerId: string; count?: number };
-        if (!p || p.senderPeerId === config.me.peerId || endedRef.current) return;
-        spawnCurseWords(Math.max(1, Math.min(2, p.count ?? 1)));
-      })
-      .on('broadcast', { event: 'duel_hp' }, ({ payload }) => {
-        const p = payload as {
-          senderPeerId: string;
-          hp: number;
-          shield: number;
-          wpm?: number;
-          combo?: number;
-        };
-        if (!p || p.senderPeerId === config.me.peerId || endedRef.current) return;
-        oppHpRef.current = Math.max(0, Math.min(oppStats.maxHp, p.hp));
-        setOppHp(oppHpRef.current);
-        oppShieldRef.current = Math.max(0, p.shield);
-        setOppShield(oppShieldRef.current);
-        if (typeof p.wpm === 'number') {
-          oppWpmRef.current = Math.min(240, Math.round(p.wpm));
-          setOppWpm(oppWpmRef.current);
-        }
-        if (typeof p.combo === 'number') setOppCombo(p.combo);
-      })
-      .on('broadcast', { event: 'duel_ko' }, ({ payload }) => {
-        const p = payload as { senderPeerId: string; loserWpm?: number };
-        if (!p || p.senderPeerId === config.me.peerId || endedRef.current) return;
-        oppHpRef.current = 0;
-        setOppHp(0);
-        void finishDuel(true, false, p.loserWpm);
-      })
-      .on('broadcast', { event: 'duel_forfeit' }, ({ payload }) => {
-        const p = payload as { senderPeerId: string; wpm?: number };
-        if (!p || p.senderPeerId === config.me.peerId || endedRef.current) return;
-        void finishDuel(true, true, p.wpm);
-      })
-      .on('presence', { event: 'leave' }, ({ key }) => {
-        if (key === config.me.peerId || endedRef.current) return;
-        if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
-        leaveTimerRef.current = window.setTimeout(() => {
-          if (endedRef.current) return;
-          const state = ch.presenceState() as Record<string, unknown[]>;
-          const stillHere = Object.keys(state).some((k) => k !== config.me.peerId);
-          if (!stillHere) {
-            void finishDuel(true, true);
+    const handle = openRoomSse({
+      code: config.roomCode,
+      peerId: config.me.peerId,
+      sinceId: config.initialLastEventId ?? 0,
+      onEvent: (ev) => {
+        if (endedRef.current) return;
+        const p = ev.payload ?? {};
+        const sender = (p.senderPeerId as string | undefined) ?? ev.sender_peer_id;
+        if (sender === config.me.peerId) return;
+
+        if (ev.event_type === 'duel_hit') {
+          if (typeof p.wpm === 'number') {
+            oppWpmRef.current = Math.min(240, Math.round(p.wpm));
+            setOppWpm(oppWpmRef.current);
           }
-        }, 3000);
-      });
+          if (typeof p.combo === 'number') setOppCombo(p.combo);
+          if (typeof p.senderHp === 'number') {
+            oppHpRef.current = Math.max(0, Math.min(oppStats.maxHp, p.senderHp));
+            setOppHp(oppHpRef.current);
+          }
+          if (typeof p.senderShield === 'number') {
+            oppShieldRef.current = Math.max(0, p.senderShield);
+            setOppShield(oppShieldRef.current);
+          }
+          setOppOverdrive(Boolean(p.overdrive));
+          applyLocalDamage(
+            typeof p.dmg === 'number' ? p.dmg : 18,
+            true,
+            Boolean(p.isSpell),
+            Boolean(p.isCrit)
+          );
+        } else if (ev.event_type === 'duel_curse') {
+          spawnCurseWords(
+            Math.max(1, Math.min(2, typeof p.count === 'number' ? p.count : 1))
+          );
+        } else if (ev.event_type === 'duel_hp') {
+          if (typeof p.hp === 'number') {
+            oppHpRef.current = Math.max(0, Math.min(oppStats.maxHp, p.hp));
+            setOppHp(oppHpRef.current);
+          }
+          if (typeof p.shield === 'number') {
+            oppShieldRef.current = Math.max(0, p.shield);
+            setOppShield(oppShieldRef.current);
+          }
+          if (typeof p.wpm === 'number') {
+            oppWpmRef.current = Math.min(240, Math.round(p.wpm));
+            setOppWpm(oppWpmRef.current);
+          }
+          if (typeof p.combo === 'number') setOppCombo(p.combo);
+        } else if (ev.event_type === 'duel_ko') {
+          oppHpRef.current = 0;
+          setOppHp(0);
+          void finishDuel(
+            true,
+            false,
+            typeof p.loserWpm === 'number' ? p.loserWpm : undefined
+          );
+        } else if (ev.event_type === 'duel_forfeit') {
+          void finishDuel(true, true, typeof p.wpm === 'number' ? p.wpm : undefined);
+        }
+      },
+      onOpponentLeft: () => {
+        if (!endedRef.current) {
+          void finishDuel(true, true);
+        }
+      },
+    });
+    sseRef.current = handle;
 
     return () => {
-      if (leaveTimerRef.current !== null) {
-        window.clearTimeout(leaveTimerRef.current);
-      }
-      if (supabase) {
-        void supabase.removeChannel(ch);
-      }
+      handle.close();
+      if (sseRef.current === handle) sseRef.current = null;
     };
-  }, [applyLocalDamage, config, finishDuel, oppStats.maxHp, spawnCurseWords]);
+  }, [
+    applyLocalDamage,
+    config.initialLastEventId,
+    config.isBot,
+    config.me.peerId,
+    config.roomCode,
+    finishDuel,
+    oppStats.maxHp,
+    spawnCurseWords,
+  ]);
 
   // Ghost AI Bot Simulation
   useEffect(() => {
@@ -545,35 +549,27 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
         }
       }
 
-      if (!config.isBot && config.channel) {
-        void config.channel.send({
-          type: 'broadcast',
-          event: 'duel_hit',
-          payload: {
-            senderPeerId: config.me.peerId,
-            dmg,
-            isCrit,
-            isSpell,
-            wpm: myWpmRef.current,
-            combo: comboRef.current,
-            senderHp: myHpRef.current,
-            senderShield: myShieldRef.current,
-            overdrive: overdriveRef.current,
-          },
+      if (!config.isBot) {
+        sendPvpEvent('duel_hit', {
+          senderPeerId: config.me.peerId,
+          dmg,
+          isCrit,
+          isSpell,
+          wpm: myWpmRef.current,
+          combo: comboRef.current,
+          senderHp: myHpRef.current,
+          senderShield: myShieldRef.current,
+          overdrive: overdriveRef.current,
         });
         if (curses > 0) {
-          void config.channel.send({
-            type: 'broadcast',
-            event: 'duel_curse',
-            payload: {
-              senderPeerId: config.me.peerId,
-              count: curses,
-            },
+          sendPvpEvent('duel_curse', {
+            senderPeerId: config.me.peerId,
+            count: curses,
           });
         }
       }
     },
-    [config, finishDuel, pushProjectile, spawnFloater, triggerLeftAnim, triggerRightAnim]
+    [config.isBot, config.me.peerId, finishDuel, pushProjectile, sendPvpEvent, spawnFloater, triggerLeftAnim, triggerRightAnim]
   );
 
   const castClassSpell = useCallback(() => {
@@ -613,17 +609,13 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
         myHpRef.current = nextHp;
         setMyHp(nextHp);
         spawnFloater('+28 PV', '#5bc496', 'left');
-        if (!config.isBot && config.channel) {
-          void config.channel.send({
-            type: 'broadcast',
-            event: 'duel_hp',
-            payload: {
-              senderPeerId: config.me.peerId,
-              hp: nextHp,
-              shield: myShieldRef.current,
-              wpm: myWpmRef.current,
-              combo: newCombo,
-            },
+        if (!config.isBot) {
+          sendPvpEvent('duel_hp', {
+            senderPeerId: config.me.peerId,
+            hp: nextHp,
+            shield: myShieldRef.current,
+            wpm: myWpmRef.current,
+            combo: newCombo,
           });
         }
         return;
@@ -728,14 +720,16 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
   }, [castClassSpell, completeWord, lockedWordId, spellCharge, summary, typed, wordsOnScreen]);
 
   const handleLeave = () => {
-    if (!config.isBot && config.channel && !endedRef.current) {
-      void config.channel.send({
-        type: 'broadcast',
-        event: 'duel_forfeit',
-        payload: {
-          senderPeerId: config.me.peerId,
-          wpm: myWpmRef.current,
-        },
+    if (!config.isBot && !endedRef.current) {
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
+      void pvpRoomApi({
+        action: 'leave',
+        code: config.roomCode,
+        peerId: config.me.peerId,
+        wpm: myWpmRef.current,
       });
     }
     onExit();

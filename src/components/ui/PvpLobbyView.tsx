@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RealtimeChannel } from '@supabase/supabase-js';
 import {
   Bot,
   Check,
@@ -22,7 +21,14 @@ import {
   getPvpRankTier,
 } from '../../data/gameData';
 import { useGameStore } from '../../hooks/useGameStore';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import {
+  openQueueSse,
+  openRoomSse,
+  pvpQueueApi,
+  pvpRoomApi,
+  type PvpRoomRow,
+} from '../../lib/pvpSse';
+import { isSupabaseConfigured } from '../../lib/supabase';
 import type {
   BiomeId,
   HeroClass,
@@ -38,16 +44,6 @@ interface PvpLobbyViewProps {
   onOpenAuth?: () => void;
 }
 
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-function generateRoomCode(): string {
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
-  }
-  return code;
-}
-
 function generateSeed(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -58,14 +54,8 @@ interface ActiveRoomState {
   biome: BiomeId;
   opponent: PvpFighterInfo | null;
   status: 'connecting' | 'waiting' | 'ready' | 'countdown';
-  autoStart: boolean;
+  sseConnected: boolean;
   countdown: number | null;
-}
-
-interface QueuePresenceEntry {
-  peerId: string;
-  fighter: PvpFighterInfo;
-  joinedAt: number;
 }
 
 export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyViewProps) {
@@ -107,55 +97,65 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
 
   const [selectedBiome, setSelectedBiome] = useState<BiomeId>('citadel');
   const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [busyAction, setBusyAction] = useState(false);
   const [activeRoom, setActiveRoom] = useState<ActiveRoomState | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const [searchingQueue, setSearchingQueue] = useState(false);
   const [queueCount, setQueueCount] = useState(1);
 
-  const roomChannelRef = useRef<RealtimeChannel | null>(null);
-  const queueChannelRef = useRef<RealtimeChannel | null>(null);
-  const handedOffRef = useRef(false);
+  const roomSseRef = useRef<{ close: () => void; getLastId: () => number } | null>(null);
+  const queueSseRef = useRef<{ close: () => void } | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
-  const autoStartedRef = useRef(false);
+  const activeRoomCodeRef = useRef<string | null>(null);
+  const launchingRef = useRef(false);
 
   const rankTier = getPvpRankTier(profile.pvp_rating);
 
-  const cleanupQueue = useCallback(() => {
-    if (queueChannelRef.current && supabase) {
-      void supabase.removeChannel(queueChannelRef.current);
-      queueChannelRef.current = null;
+  const closeQueueSse = useCallback((notifyServer = false) => {
+    if (queueSseRef.current) {
+      queueSseRef.current.close();
+      queueSseRef.current = null;
     }
     setSearchingQueue(false);
     setQueueCount(1);
-  }, []);
+    if (notifyServer) {
+      void pvpQueueApi({ action: 'leave', peerId: myPeerId });
+    }
+  }, [myPeerId]);
 
-  const cleanupRoom = useCallback(() => {
+  const closeRoomSse = useCallback((notifyServer = false) => {
     if (countdownTimerRef.current !== null) {
       window.clearInterval(countdownTimerRef.current);
       countdownTimerRef.current = null;
     }
-    autoStartedRef.current = false;
-    if (roomChannelRef.current && !handedOffRef.current && supabase) {
-      void supabase.removeChannel(roomChannelRef.current);
-      roomChannelRef.current = null;
+    if (roomSseRef.current) {
+      roomSseRef.current.close();
+      roomSseRef.current = null;
     }
+    const codeToLeave = activeRoomCodeRef.current;
+    activeRoomCodeRef.current = null;
+    launchingRef.current = false;
     setActiveRoom(null);
-  }, []);
+    if (notifyServer && codeToLeave) {
+      void pvpRoomApi({ action: 'leave', code: codeToLeave, peerId: myPeerId });
+    }
+  }, [myPeerId]);
 
   useEffect(() => {
     return () => {
       if (countdownTimerRef.current !== null) {
         window.clearInterval(countdownTimerRef.current);
       }
-      if (queueChannelRef.current && supabase) {
-        void supabase.removeChannel(queueChannelRef.current);
+      if (queueSseRef.current) {
+        queueSseRef.current.close();
+        void pvpQueueApi({ action: 'leave', peerId: myPeerId });
       }
-      if (roomChannelRef.current && !handedOffRef.current && supabase) {
-        void supabase.removeChannel(roomChannelRef.current);
+      if (roomSseRef.current) {
+        roomSseRef.current.close();
       }
     };
-  }, []);
+  }, [myPeerId]);
 
   const beginCountdownAndLaunch = useCallback(
     (payload: {
@@ -164,12 +164,33 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
       biome: BiomeId;
       isHost: boolean;
       opponent: PvpFighterInfo;
+      initialLastEventId: number;
     }) => {
-      if (countdownTimerRef.current !== null) return;
+      if (launchingRef.current || countdownTimerRef.current !== null) return;
+      launchingRef.current = true;
       let secs = 3;
       setActiveRoom((prev) =>
-        prev ? { ...prev, status: 'countdown', countdown: secs, biome: payload.biome } : prev
+        prev
+          ? {
+              ...prev,
+              code: payload.roomCode,
+              isHost: payload.isHost,
+              opponent: payload.opponent,
+              status: 'countdown',
+              countdown: secs,
+              biome: payload.biome,
+            }
+          : {
+              code: payload.roomCode,
+              isHost: payload.isHost,
+              opponent: payload.opponent,
+              status: 'countdown',
+              sseConnected: true,
+              countdown: secs,
+              biome: payload.biome,
+            }
       );
+
       countdownTimerRef.current = window.setInterval(() => {
         secs -= 1;
         if (secs <= 0) {
@@ -177,9 +198,15 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
             window.clearInterval(countdownTimerRef.current);
             countdownTimerRef.current = null;
           }
-          handedOffRef.current = true;
-          const ch = roomChannelRef.current;
-          roomChannelRef.current = null;
+          const lastEvId = Math.max(
+            payload.initialLastEventId,
+            roomSseRef.current?.getLastId() ?? 0
+          );
+          if (roomSseRef.current) {
+            roomSseRef.current.close();
+            roomSseRef.current = null;
+          }
+          activeRoomCodeRef.current = null;
           onStartMatch({
             roomCode: payload.roomCode,
             seed: payload.seed,
@@ -189,7 +216,7 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
             isHost: payload.isHost,
             me: myFighter,
             opponent: payload.opponent,
-            channel: ch,
+            initialLastEventId: lastEvId,
           });
         } else {
           setActiveRoom((prev) => (prev ? { ...prev, countdown: secs } : prev));
@@ -199,125 +226,119 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
     [lang, myFighter, onStartMatch]
   );
 
-  const joinRoomChannel = useCallback(
-    (code: string, isHost: boolean, biome: BiomeId, autoStart = false, presetSeed?: string) => {
-      if (!supabase) {
-        showToast(lang === 'fr' ? 'Supabase non configuré.' : 'Supabase not configured.');
-        return;
+  const attachRoomSse = useCallback(
+    (code: string, isHost: boolean) => {
+      if (roomSseRef.current) {
+        roomSseRef.current.close();
+        roomSseRef.current = null;
       }
-      cleanupQueue();
-      if (roomChannelRef.current) {
-        void supabase.removeChannel(roomChannelRef.current);
-        roomChannelRef.current = null;
-      }
-      handedOffRef.current = false;
-      autoStartedRef.current = false;
+      activeRoomCodeRef.current = code;
 
-      const cleanCode = code.trim().toUpperCase().slice(0, 6);
-      setActiveRoom({
-        code: cleanCode,
-        isHost,
-        biome,
-        opponent: null,
-        status: 'connecting',
-        autoStart,
-        countdown: null,
-      });
-
-      const channel = supabase.channel(`pvp-room:${cleanCode}`, {
-        config: {
-          broadcast: { self: false },
-          presence: { key: myPeerId },
+      roomSseRef.current = openRoomSse({
+        code,
+        peerId: myPeerId,
+        sinceId: 0,
+        onStatus: (connected) => {
+          setActiveRoom((prev) => (prev ? { ...prev, sseConnected: connected } : prev));
         },
-      });
-      roomChannelRef.current = channel;
-
-      channel
-        .on('presence', { event: 'sync' }, () => {
-          const state = channel.presenceState() as Record<string, { fighter?: PvpFighterInfo }[]>;
-          let foundOpp: PvpFighterInfo | null = null;
-          for (const [key, presences] of Object.entries(state)) {
-            if (key === myPeerId) continue;
-            const first = presences[0]?.fighter;
-            if (first && first.peerId !== myPeerId) {
-              foundOpp = first;
-              break;
-            }
-          }
+        onRoomState: (room: PvpRoomRow) => {
+          const opp = isHost ? room.guest_fighter : room.host_fighter;
           setActiveRoom((prev) => {
             if (!prev) return prev;
             const nextStatus =
-              prev.status === 'countdown' ? 'countdown' : foundOpp ? 'ready' : 'waiting';
-            return { ...prev, opponent: foundOpp, status: nextStatus };
+              prev.status === 'countdown' ? 'countdown' : opp ? 'ready' : 'waiting';
+            return {
+              ...prev,
+              biome: BIOMES[room.biome] ? room.biome : prev.biome,
+              opponent: opp ?? null,
+              status: nextStatus,
+            };
           });
-
-          if (isHost && autoStart && foundOpp && !autoStartedRef.current) {
-            autoStartedRef.current = true;
-            const seed = presetSeed ?? generateSeed();
-            window.setTimeout(() => {
-              void channel.send({
-                type: 'broadcast',
-                event: 'duel_start',
-                payload: {
-                  roomCode: cleanCode,
-                  seed,
-                  biome,
-                  hostFighter: myFighter,
-                  guestFighter: foundOpp,
-                },
-              });
-              beginCountdownAndLaunch({
-                roomCode: cleanCode,
-                seed,
-                biome,
-                isHost: true,
-                opponent: foundOpp!,
-              });
-            }, 600);
+          if (room.status === 'active' && room.seed && opp && !launchingRef.current) {
+            beginCountdownAndLaunch({
+              roomCode: room.code,
+              seed: room.seed,
+              biome: BIOMES[room.biome] ? room.biome : 'citadel',
+              isHost,
+              opponent: opp,
+              initialLastEventId: roomSseRef.current?.getLastId() ?? 0,
+            });
           }
-        })
-        .on('broadcast', { event: 'room_config' }, ({ payload }) => {
-          const nextBiome = (payload as { biome?: BiomeId })?.biome;
-          if (nextBiome && BIOMES[nextBiome]) {
-            setActiveRoom((prev) => (prev ? { ...prev, biome: nextBiome } : prev));
+        },
+        onEvent: (ev) => {
+          if (ev.event_type === 'room_config') {
+            const b = ev.payload?.biome as BiomeId | undefined;
+            if (b && BIOMES[b]) {
+              setActiveRoom((prev) => (prev ? { ...prev, biome: b } : prev));
+            }
+          } else if (ev.event_type === 'duel_start') {
+            const p = ev.payload as {
+              roomCode: string;
+              seed: string;
+              biome: BiomeId;
+              hostFighter: PvpFighterInfo;
+              guestFighter: PvpFighterInfo;
+            };
+            if (!p?.seed) return;
+            const opp = isHost ? p.guestFighter : p.hostFighter;
+            if (!opp) return;
+            beginCountdownAndLaunch({
+              roomCode: code,
+              seed: p.seed,
+              biome: BIOMES[p.biome] ? p.biome : 'citadel',
+              isHost,
+              opponent: opp,
+              initialLastEventId: ev.id,
+            });
           }
-        })
-        .on('broadcast', { event: 'duel_start' }, ({ payload }) => {
-          const data = payload as {
-            roomCode: string;
-            seed: string;
-            biome: BiomeId;
-            hostFighter: PvpFighterInfo;
-            guestFighter: PvpFighterInfo;
-          };
-          if (!data?.seed) return;
-          const opp = isHost ? data.guestFighter : data.hostFighter;
-          if (!opp) return;
-          beginCountdownAndLaunch({
-            roomCode: cleanCode,
-            seed: data.seed,
-            biome: data.biome,
-            isHost,
-            opponent: opp,
-          });
-        })
-        .subscribe(async (status) => {
-          if (status === 'SUBSCRIBED') {
-            await channel.track({ fighter: myFighter });
-            setActiveRoom((prev) =>
-              prev && prev.status === 'connecting' ? { ...prev, status: 'waiting' } : prev
-            );
+        },
+        onRoomClosed: () => {
+          if (!launchingRef.current) {
+            showToast(lang === 'fr' ? 'Le salon a été fermé.' : 'The room was closed.');
+            closeRoomSse(false);
           }
-        });
+        },
+      });
     },
-    [beginCountdownAndLaunch, cleanupQueue, lang, myFighter, myPeerId, showToast]
+    [beginCountdownAndLaunch, closeRoomSse, lang, myPeerId, showToast]
   );
 
-  const handleCreateRoom = () => {
-    joinRoomChannel(generateRoomCode(), true, selectedBiome, false);
+  const handleCreateRoom = async () => {
+    if (busyAction) return;
+    closeQueueSse(true);
+    closeRoomSse(false);
+    setBusyAction(true);
+    const res = await pvpRoomApi<{ ok: boolean; room?: PvpRoomRow; error?: string }>({
+      action: 'create',
+      peerId: myPeerId,
+      fighter: myFighter,
+      biome: selectedBiome,
+      lang,
+    });
+    setBusyAction(false);
+    if (!res.ok || !res.data.room) {
+      showToast(
+        lang === 'fr'
+          ? 'Impossible de créer le salon. Réessayez.'
+          : 'Could not create room. Please retry.'
+      );
+      return;
+    }
+    const room = res.data.room;
+    setActiveRoom({
+      code: room.code,
+      isHost: true,
+      biome: room.biome,
+      opponent: null,
+      status: 'waiting',
+      sseConnected: false,
+      countdown: null,
+    });
+    attachRoomSse(room.code, true);
   };
 
-  const handleJoinRoom = () => {
+  const handleJoinRoom = async () => {
+    if (busyAction) return;
     const clean = joinCodeInput.trim().toUpperCase();
     if (clean.length !== 6) {
       showToast(
@@ -325,43 +346,83 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
       );
       return;
     }
-    joinRoomChannel(clean, false, selectedBiome, false);
-  };
-
-  const handleChangeRoomBiome = (biome: BiomeId) => {
-    if (!activeRoom || !activeRoom.isHost || activeRoom.status === 'countdown') return;
-    setActiveRoom((prev) => (prev ? { ...prev, biome } : prev));
-    if (roomChannelRef.current) {
-      void roomChannelRef.current.send({
-        type: 'broadcast',
-        event: 'room_config',
-        payload: { biome },
-      });
-    }
-  };
-
-  const handleHostLaunch = () => {
-    if (!activeRoom || !activeRoom.isHost || !activeRoom.opponent || !roomChannelRef.current) {
+    closeQueueSse(true);
+    closeRoomSse(false);
+    setBusyAction(true);
+    const res = await pvpRoomApi<{
+      ok: boolean;
+      room?: PvpRoomRow;
+      isHost?: boolean;
+      error?: string;
+    }>({
+      action: 'join',
+      code: clean,
+      peerId: myPeerId,
+      fighter: myFighter,
+    });
+    setBusyAction(false);
+    if (!res.ok || !res.data.room) {
+      const err = res.data.error;
+      if (err === 'ROOM_NOT_FOUND') {
+        showToast(lang === 'fr' ? 'Salon introuvable.' : 'Room not found.');
+      } else if (err === 'ROOM_FULL') {
+        showToast(lang === 'fr' ? 'Ce salon est déjà complet.' : 'This room is already full.');
+      } else {
+        showToast(lang === 'fr' ? 'Impossible de rejoindre le salon.' : 'Could not join room.');
+      }
       return;
     }
-    const seed = generateSeed();
-    void roomChannelRef.current.send({
-      type: 'broadcast',
-      event: 'duel_start',
-      payload: {
-        roomCode: activeRoom.code,
-        seed,
-        biome: activeRoom.biome,
-        hostFighter: myFighter,
-        guestFighter: activeRoom.opponent,
-      },
+    const room = res.data.room;
+    const isHost = Boolean(res.data.isHost);
+    const opp = isHost ? room.guest_fighter : room.host_fighter;
+    setActiveRoom({
+      code: room.code,
+      isHost,
+      biome: room.biome,
+      opponent: opp ?? null,
+      status: opp ? 'ready' : 'waiting',
+      sseConnected: false,
+      countdown: null,
     });
+    attachRoomSse(room.code, isHost);
+  };
+
+  const handleChangeRoomBiome = async (biome: BiomeId) => {
+    if (!activeRoom || !activeRoom.isHost || activeRoom.status === 'countdown') return;
+    setActiveRoom((prev) => (prev ? { ...prev, biome } : prev));
+    await pvpRoomApi({
+      action: 'config',
+      code: activeRoom.code,
+      peerId: myPeerId,
+      biome,
+    });
+  };
+
+  const handleHostLaunch = async () => {
+    if (!activeRoom || !activeRoom.isHost || !activeRoom.opponent || busyAction) return;
+    setBusyAction(true);
+    const res = await pvpRoomApi<{ ok: boolean; seed?: string; biome?: BiomeId; eventId?: number }>(
+      {
+        action: 'start',
+        code: activeRoom.code,
+        peerId: myPeerId,
+        biome: activeRoom.biome,
+      }
+    );
+    setBusyAction(false);
+    if (!res.ok || !res.data.seed) {
+      showToast(
+        lang === 'fr' ? 'Impossible de lancer le duel.' : 'Failed to start the duel.'
+      );
+      return;
+    }
     beginCountdownAndLaunch({
       roomCode: activeRoom.code,
-      seed,
-      biome: activeRoom.biome,
+      seed: res.data.seed,
+      biome: res.data.biome ?? activeRoom.biome,
       isHost: true,
       opponent: activeRoom.opponent,
+      initialLastEventId: res.data.eventId ?? 0,
     });
   };
 
@@ -377,80 +438,75 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
     }
   };
 
-  const handleStartMatchmaking = () => {
-    if (!supabase) {
-      showToast(lang === 'fr' ? 'Supabase non configuré.' : 'Supabase not configured.');
+  const handleStartMatchmaking = async () => {
+    if (busyAction) return;
+    closeRoomSse(false);
+    closeQueueSse(false);
+    setBusyAction(true);
+    setSearchingQueue(true);
+
+    const res = await pvpQueueApi<{
+      ok: boolean;
+      matched?: boolean;
+      roomCode?: string;
+      isHost?: boolean;
+      biome?: BiomeId;
+      seed?: string;
+      opponent?: PvpFighterInfo;
+      eventId?: number;
+      queueCount?: number;
+    }>({
+      action: 'join',
+      peerId: myPeerId,
+      lang,
+      fighter: myFighter,
+    });
+    setBusyAction(false);
+
+    if (!res.ok) {
+      setSearchingQueue(false);
+      showToast(
+        lang === 'fr' ? 'Erreur de matchmaking. Réessayez.' : 'Matchmaking error. Please retry.'
+      );
       return;
     }
-    cleanupRoom();
-    cleanupQueue();
-    setSearchingQueue(true);
-    const joinedAt = Date.now();
-    let paired = false;
 
-    const qChannel = supabase.channel(`pvp-queue:${lang}`, {
-      config: {
-        broadcast: { self: false },
-        presence: { key: myPeerId },
+    if (res.data.matched && res.data.roomCode && res.data.opponent && res.data.seed) {
+      setSearchingQueue(false);
+      beginCountdownAndLaunch({
+        roomCode: res.data.roomCode,
+        seed: res.data.seed,
+        biome: res.data.biome ?? 'citadel',
+        isHost: Boolean(res.data.isHost),
+        opponent: res.data.opponent,
+        initialLastEventId: res.data.eventId ?? 0,
+      });
+      return;
+    }
+
+    setQueueCount(Math.max(1, res.data.queueCount ?? 1));
+    queueSseRef.current = openQueueSse({
+      lang,
+      peerId: myPeerId,
+      onQueueUpdate: (count) => setQueueCount(count),
+      onMatchFound: (match) => {
+        closeQueueSse(false);
+        if (!match.opponent) return;
+        beginCountdownAndLaunch({
+          roomCode: match.roomCode,
+          seed: match.seed,
+          biome: BIOMES[match.biome] ? match.biome : 'citadel',
+          isHost: match.isHost,
+          opponent: match.opponent,
+          initialLastEventId: 0,
+        });
       },
     });
-    queueChannelRef.current = qChannel;
-
-    qChannel
-      .on('presence', { event: 'sync' }, () => {
-        if (paired) return;
-        const state = qChannel.presenceState() as Record<string, QueuePresenceEntry[]>;
-        const peers: QueuePresenceEntry[] = [];
-        for (const list of Object.values(state)) {
-          if (list[0]) peers.push(list[0]);
-        }
-        setQueueCount(Math.max(1, peers.length));
-        if (peers.length >= 2) {
-          peers.sort((a, b) => a.joinedAt - b.joinedAt || a.peerId.localeCompare(b.peerId));
-          if (peers[0].peerId === myPeerId) {
-            paired = true;
-            const roomCode = generateRoomCode();
-            const seed = generateSeed();
-            const biome = BIOME_ORDER[Math.floor(Math.random() * BIOME_ORDER.length)];
-            void qChannel.send({
-              type: 'broadcast',
-              event: 'match_found',
-              payload: {
-                hostPeerId: peers[0].peerId,
-                guestPeerId: peers[1].peerId,
-                roomCode,
-                seed,
-                biome,
-              },
-            });
-            joinRoomChannel(roomCode, true, biome, true, seed);
-          }
-        }
-      })
-      .on('broadcast', { event: 'match_found' }, ({ payload }) => {
-        if (paired) return;
-        const data = payload as {
-          hostPeerId: string;
-          guestPeerId: string;
-          roomCode: string;
-          seed: string;
-          biome: BiomeId;
-        };
-        if (data?.guestPeerId === myPeerId) {
-          paired = true;
-          joinRoomChannel(data.roomCode, false, data.biome, true, data.seed);
-        }
-      })
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          await qChannel.track({ peerId: myPeerId, fighter: myFighter, joinedAt });
-        }
-      });
   };
 
   const handleLaunchBot = (difficulty: PvpBotDifficulty) => {
-    cleanupQueue();
-    cleanupRoom();
+    closeQueueSse(true);
+    closeRoomSse(false);
     const bot = PVP_BOT_PROFILES[difficulty];
     const botFighter: PvpFighterInfo = {
       peerId: `bot_${difficulty}`,
@@ -475,7 +531,6 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
       isHost: true,
       me: myFighter,
       opponent: botFighter,
-      channel: null,
     });
   };
 
@@ -488,12 +543,12 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
     <div className={wrapperClass}>
       <PageHeader
         compact={embedded}
-        kicker={lang === 'fr' ? 'Arène Temps Réel · 1v1' : 'Real-Time Arena · 1v1'}
+        kicker={lang === 'fr' ? 'Arène SSE Temps Réel · 1v1' : 'Real-Time SSE Arena · 1v1'}
         title={lang === 'fr' ? 'Duel 1v1' : '1v1 Duel'}
         subtitle={
           lang === 'fr'
-            ? 'Affrontez un autre joueur en direct via Supabase Realtime ou entraînez-vous contre un Duelliste Fantôme.'
-            : 'Battle another player live via Supabase Realtime or practice against a Ghost AI Duelist.'
+            ? 'Affrontez un autre joueur en direct via flux SSE (HTTPS) ou entraînez-vous contre un Duelliste Fantôme.'
+            : 'Battle another player live via SSE (HTTPS) or practice against a Ghost AI Duelist.'
         }
       />
 
@@ -546,14 +601,24 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
         <div className="rpg-frame rpg-frame-ornate mb-6 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-[10px] font-bold tracking-[0.2em] text-[#d9a441] uppercase">
-                {activeRoom.isHost
-                  ? lang === 'fr'
-                    ? 'Salon hébergé'
-                    : 'Hosted Room'
-                  : lang === 'fr'
-                  ? 'Salon rejoint'
-                  : 'Joined Room'}
+              <div className="flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-[#d9a441] uppercase">
+                <span>
+                  {activeRoom.isHost
+                    ? lang === 'fr'
+                      ? 'Salon hébergé'
+                      : 'Hosted Room'
+                    : lang === 'fr'
+                    ? 'Salon rejoint'
+                    : 'Joined Room'}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#3fa37a]/40 bg-[#3fa37a]/10 px-1.5 py-0.5 text-[9px] text-[#79d4ac]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      activeRoom.sseConnected ? 'bg-[#5bc496]' : 'bg-[#d9a441] animate-pulse'
+                    }`}
+                  />
+                  SSE {activeRoom.sseConnected ? 'live' : '...'}
+                </span>
               </div>
               <div className="mt-1 flex items-center gap-3">
                 <span className="font-mono-game text-3xl font-extrabold tracking-[0.2em] text-[#f0c869]">
@@ -573,7 +638,7 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
               </div>
             </div>
             <button
-              onClick={cleanupRoom}
+              onClick={() => closeRoomSse(true)}
               className="rpg-btn-ghost inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#e06c75]"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -679,7 +744,7 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
                 <button
                   key={bid}
                   disabled={!activeRoom.isHost || activeRoom.status === 'countdown'}
-                  onClick={() => handleChangeRoomBiome(bid)}
+                  onClick={() => void handleChangeRoomBiome(bid)}
                   className={`rounded-[4px] border px-2.5 py-1 text-[11px] font-semibold transition ${
                     activeRoom.biome === bid
                       ? 'border-[#f0c869] bg-[#2f2618] text-[#f0c869]'
@@ -693,8 +758,8 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
 
             {activeRoom.isHost ? (
               <button
-                onClick={handleHostLaunch}
-                disabled={!activeRoom.opponent || activeRoom.status === 'countdown'}
+                onClick={() => void handleHostLaunch()}
+                disabled={!activeRoom.opponent || activeRoom.status === 'countdown' || busyAction}
                 className="rpg-btn-gold inline-flex items-center gap-2 px-6 py-2.5 text-xs font-bold tracking-wider uppercase"
               >
                 <Swords className="h-4 w-4" />
@@ -751,8 +816,8 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
 
             <div className="mt-5 space-y-3">
               <button
-                onClick={handleCreateRoom}
-                disabled={!isSupabaseConfigured || searchingQueue}
+                onClick={() => void handleCreateRoom()}
+                disabled={!isSupabaseConfigured || searchingQueue || busyAction}
                 className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-2.5 text-xs font-bold tracking-wider uppercase"
               >
                 <Swords className="h-4 w-4" />
@@ -771,8 +836,8 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
                   className="font-mono-game w-full rounded-[5px] border border-[#d9a441]/30 bg-[#0d0c10] px-3 py-2 text-center text-sm font-bold tracking-[0.2em] text-[#f0c869] uppercase placeholder:text-[#9d95a8]/40 focus:border-[#f0c869] focus:outline-none"
                 />
                 <button
-                  onClick={handleJoinRoom}
-                  disabled={!isSupabaseConfigured || searchingQueue}
+                  onClick={() => void handleJoinRoom()}
+                  disabled={!isSupabaseConfigured || searchingQueue || busyAction}
                   className="rpg-btn-ghost shrink-0 px-4 py-2 text-xs font-bold"
                 >
                   {lang === 'fr' ? 'Rejoindre' : 'Join'}
@@ -786,7 +851,7 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
             <div>
               <div className="flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-[#b197fc] uppercase">
                 <Users className="h-3.5 w-3.5" />
-                {lang === 'fr' ? 'File Temps Réel' : 'Real-Time Queue'}
+                {lang === 'fr' ? 'File SSE Temps Réel' : 'Real-Time SSE Queue'}
               </div>
               <h2 className="font-fantasy mt-1 text-xl font-bold text-[#efe9dc]">
                 {lang === 'fr' ? 'Matchmaking Rapide' : 'Quick Match'}
@@ -821,14 +886,15 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
                 </div>
               ) : searchingQueue ? (
                 <button
-                  onClick={cleanupQueue}
+                  onClick={() => closeQueueSse(true)}
                   className="rpg-btn-crimson flex w-full items-center justify-center gap-2 py-2.5 text-xs font-bold tracking-wider uppercase"
                 >
                   {lang === 'fr' ? 'Annuler' : 'Cancel'}
                 </button>
               ) : (
                 <button
-                  onClick={handleStartMatchmaking}
+                  onClick={() => void handleStartMatchmaking()}
+                  disabled={busyAction}
                   className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-2.5 text-xs font-bold tracking-wider uppercase"
                 >
                   <Zap className="h-4 w-4" />

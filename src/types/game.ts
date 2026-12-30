@@ -454,7 +454,7 @@ export interface PvpMatchConfig {
   isHost: boolean;
   me: PvpFighterInfo;
   opponent: PvpFighterInfo;
-  channel?: import('@supabase/supabase-js').RealtimeChannel | null;
+  initialLastEventId?: number;
 }
 
 export interface PvpMatchRecord {
