@@ -25,13 +25,16 @@ export type GameMode =
   | 'training'
   | 'world_boss'
   | 'endless'
-  | 'pvp';
+  | 'pvp'
+  | 'coop';
 export type WordPool = 'simple' | 'punctuation' | 'numbers' | 'code' | 'quotes' | 'long_words';
 export type ViewId =
   | 'sanctuary'
   | 'daily'
   | 'pvp'
   | 'pvp_combat'
+  | 'coop'
+  | 'coop_combat'
   | 'tower'
   | 'world_boss'
   | 'expeditions'
@@ -494,4 +497,110 @@ export interface PvpResultSummary {
   leveledUp: boolean;
   newLevel: number;
   durationSec: number;
+}
+
+export type CoopDifficulty = 'normal' | 'heroic' | 'mythic';
+export type CoopTeamBuffType = 'team_shield' | 'team_freeze' | 'team_fury';
+
+export interface CoopPlayerState {
+  peerId: string;
+  userId: string | null;
+  username: string;
+  heroClass: HeroClass;
+  level: number;
+  ascensionLevel: number;
+  weaponKey: string;
+  auraKey: string;
+  title: string | null;
+  isBot?: boolean;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  alive: boolean;
+  damageDealt: number;
+  wpm: number;
+  spellsCast: number;
+  seenAt?: string;
+}
+
+export interface CoopRoomRow {
+  code: string;
+  boss_id: EnemyId;
+  difficulty: CoopDifficulty;
+  lang: Lang;
+  is_public: boolean;
+  seed: string;
+  status: 'waiting' | 'active' | 'victory' | 'defeat';
+  host_peer_id: string;
+  players: CoopPlayerState[];
+  boss_hp: number;
+  boss_max_hp: number;
+  started_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CoopEventRow {
+  id: number;
+  room_code: string;
+  sender_peer_id: string;
+  event_type:
+    | 'room_config'
+    | 'raid_start'
+    | 'boss_hit'
+    | 'team_buff'
+    | 'player_state'
+    | 'player_revive'
+    | 'raid_end';
+  payload: Record<string, unknown>;
+  created_at?: string;
+}
+
+export interface CoopMatchConfig {
+  roomCode: string;
+  bossId: EnemyId;
+  difficulty: CoopDifficulty;
+  seed: string;
+  lang: Lang;
+  isHost: boolean;
+  myPeerId: string;
+  bossMaxHp: number;
+  initialPlayers: CoopPlayerState[];
+  initialLastEventId: number;
+}
+
+export interface CoopRaidRecord {
+  id?: number;
+  room_code: string;
+  boss_id: EnemyId;
+  difficulty: CoopDifficulty;
+  victory: boolean;
+  duration_sec: number;
+  total_damage: number;
+  mvp_name: string;
+  player_count: number;
+  squad_summary: {
+    username: string;
+    heroClass: HeroClass;
+    damageDealt: number;
+    wpm: number;
+    spellsCast: number;
+  }[];
+  created_at: string;
+}
+
+export interface CoopResultSummary {
+  victory: boolean;
+  bossId: EnemyId;
+  difficulty: CoopDifficulty;
+  durationSec: number;
+  totalDamage: number;
+  mvpName: string;
+  isMvp: boolean;
+  squad: CoopPlayerState[];
+  xpEarned: number;
+  goldEarned: number;
+  inkEarned: number;
+  leveledUp: boolean;
+  newLevel: number;
 }

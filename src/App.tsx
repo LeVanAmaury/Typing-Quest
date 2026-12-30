@@ -14,6 +14,7 @@ import { TopBar } from './components/ui/TopBar';
 import type {
   ActiveCombatConfig,
   BiomeId,
+  CoopMatchConfig,
   EnemyId,
   PvpMatchConfig,
   QuestDef,
@@ -29,6 +30,9 @@ const CombatView = lazy(() =>
 const PvpCombatView = lazy(() =>
   import('./components/ui/PvpCombatView').then((m) => ({ default: m.PvpCombatView }))
 );
+const CoopCombatView = lazy(() =>
+  import('./components/ui/CoopCombatView').then((m) => ({ default: m.CoopCombatView }))
+);
 const HeroProfileView = lazy(() =>
   import('./components/ui/HeroProfileView').then((m) => ({ default: m.HeroProfileView }))
 );
@@ -42,6 +46,7 @@ const TrainingView = lazy(() =>
 const ADVENTURE_SUB_VIEWS: AdventureSubView[] = [
   'daily',
   'pvp',
+  'coop',
   'expeditions',
   'bosses',
   'tower',
@@ -58,6 +63,8 @@ function TypingQuestApp() {
   const [combatKey, setCombatKey] = useState(1);
   const [pvpConfig, setPvpConfig] = useState<PvpMatchConfig | null>(null);
   const [pvpKey, setPvpKey] = useState(1);
+  const [coopConfig, setCoopConfig] = useState<CoopMatchConfig | null>(null);
+  const [coopKey, setCoopKey] = useState(1);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -77,6 +84,12 @@ function TypingQuestApp() {
     setPvpConfig(cfg);
     setPvpKey((k) => k + 1);
     setView('pvp_combat');
+  };
+
+  const handleStartCoopRaid = (cfg: CoopMatchConfig) => {
+    setCoopConfig(cfg);
+    setCoopKey((k) => k + 1);
+    setView('coop_combat');
   };
 
   const handleStartDaily = () => {
@@ -177,7 +190,7 @@ function TypingQuestApp() {
 
   return (
     <div className="grimoire-bg min-h-screen w-full text-[#efe9dc]">
-      {view !== 'combat' && view !== 'pvp_combat' && (
+      {view !== 'combat' && view !== 'pvp_combat' && view !== 'coop_combat' && (
         <TopBar
           activeView={view}
           onNavigate={setView}
@@ -207,6 +220,7 @@ function TypingQuestApp() {
             onStartEndless={handleStartEndless}
             onStartWorldBoss={handleStartWorldBoss}
             onStartPvpMatch={handleStartPvpMatch}
+            onStartCoopRaid={handleStartCoopRaid}
             onOpenAuth={() => setAuthOpen(true)}
           />
         )}
@@ -244,6 +258,16 @@ function TypingQuestApp() {
                   }
                 : undefined
             }
+          />
+        )}
+        {view === 'coop_combat' && coopConfig && (
+          <CoopCombatView
+            key={coopKey}
+            config={coopConfig}
+            onExit={() => {
+              setCoopConfig(null);
+              setView('coop');
+            }}
           />
         )}
       </Suspense>

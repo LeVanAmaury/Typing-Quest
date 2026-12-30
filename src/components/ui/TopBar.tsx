@@ -19,6 +19,7 @@ import type { ViewId } from '../../types/game';
 const ADVENTURE_VIEWS: ViewId[] = [
   'daily',
   'pvp',
+  'coop',
   'expeditions',
   'bosses',
   'tower',

@@ -15,6 +15,7 @@ import {
   Swords,
   TowerControl,
   Trophy,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -173,6 +174,14 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
           >
             <Swords className="h-3.5 w-3.5 text-[#c9444c]" />
             <span>{lang === 'fr' ? 'Duel 1v1' : '1v1 Duel'}</span>
+          </button>
+
+          <button
+            onClick={() => onNavigate('coop')}
+            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+          >
+            <Users className="h-3.5 w-3.5 text-[#5bc496]" />
+            <span>Co-op</span>
           </button>
 
           <button

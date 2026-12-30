@@ -1,7 +1,8 @@
-import { Calendar, Compass, Crown, Layers, Skull, Swords, Trophy } from 'lucide-react';
+import { Calendar, Compass, Crown, Layers, Skull, Swords, Trophy, Users } from 'lucide-react';
 import { useGameStore } from '../../hooks/useGameStore';
-import type { BiomeId, EnemyId, PvpMatchConfig, ViewId } from '../../types/game';
+import type { BiomeId, CoopMatchConfig, EnemyId, PvpMatchConfig, ViewId } from '../../types/game';
 import { BossesView } from './BossesView';
+import { CoopLobbyView } from './CoopLobbyView';
 import { DailyRunView } from './DailyRunView';
 import { EndlessTowerView } from './EndlessTowerView';
 import { ExpeditionsView } from './ExpeditionsView';
@@ -12,6 +13,7 @@ import { WorldBossView } from './WorldBossView';
 export type AdventureSubView =
   | 'daily'
   | 'pvp'
+  | 'coop'
   | 'expeditions'
   | 'bosses'
   | 'tower'
@@ -27,6 +29,7 @@ interface AdventureHubViewProps {
   onStartEndless: (startFloor: number) => void;
   onStartWorldBoss: () => void;
   onStartPvpMatch: (cfg: PvpMatchConfig) => void;
+  onStartCoopRaid: (cfg: CoopMatchConfig) => void;
   onOpenAuth?: () => void;
 }
 
@@ -39,6 +42,7 @@ export function AdventureHubView({
   onStartEndless,
   onStartWorldBoss,
   onStartPvpMatch,
+  onStartCoopRaid,
   onOpenAuth,
 }: AdventureHubViewProps) {
   const { profile } = useGameStore();
@@ -47,6 +51,7 @@ export function AdventureHubView({
   const tabs: { id: AdventureSubView; label: string; icon: typeof Calendar }[] = [
     { id: 'daily', label: lang === 'fr' ? 'Donjon du Jour' : 'Daily Run', icon: Calendar },
     { id: 'pvp', label: lang === 'fr' ? 'Duel 1v1' : '1v1 Duel', icon: Swords },
+    { id: 'coop', label: lang === 'fr' ? 'Raid Co-op' : 'Co-op Raid', icon: Users },
     { id: 'expeditions', label: lang === 'fr' ? 'Expéditions' : 'Expeditions', icon: Compass },
     { id: 'bosses', label: lang === 'fr' ? 'Antre des Boss' : 'Boss Lair', icon: Skull },
     { id: 'tower', label: lang === 'fr' ? 'Tour Infinie' : 'Endless Spire', icon: Layers },
@@ -81,6 +86,9 @@ export function AdventureHubView({
       {activeSubView === 'daily' && <DailyRunView onStartDaily={onStartDaily} embedded />}
       {activeSubView === 'pvp' && (
         <PvpLobbyView embedded onStartMatch={onStartPvpMatch} onOpenAuth={onOpenAuth} />
+      )}
+      {activeSubView === 'coop' && (
+        <CoopLobbyView embedded onStartRaid={onStartCoopRaid} />
       )}
       {activeSubView === 'expeditions' && (
         <ExpeditionsView onStartBiome={onStartBiome} embedded />

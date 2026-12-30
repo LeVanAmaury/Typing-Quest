@@ -2,6 +2,9 @@
   "functions": {
     "api/pvp/stream.ts": {
       "supportsCancellation": true
+    },
+    "api/coop/stream.ts": {
+      "supportsCancellation": true
     }
   },
   "rewrites": [

@@ -20,6 +20,8 @@ function pvpApiDevPlugin(): Plugin {
         if (pathname === '/api/pvp/room') modPath = '/api/pvp/room.ts';
         else if (pathname === '/api/pvp/queue') modPath = '/api/pvp/queue.ts';
         else if (pathname === '/api/pvp/stream') modPath = '/api/pvp/stream.ts';
+        else if (pathname === '/api/coop/room') modPath = '/api/coop/room.ts';
+        else if (pathname === '/api/coop/stream') modPath = '/api/coop/stream.ts';
         if (!modPath) {
           next();
           return;

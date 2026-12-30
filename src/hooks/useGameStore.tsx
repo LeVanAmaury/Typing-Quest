@@ -12,6 +12,7 @@ import {
   ACHIEVEMENTS,
   ALL_ENEMY_IDS,
   BUILDINGS,
+  COOP_DIFFICULTIES,
   DAILY_CHECKIN_REWARDS,
   RELIC_KEYS,
   RELICS,
@@ -34,6 +35,10 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   BiomeId,
   BuildingId,
+  CoopDifficulty,
+  CoopPlayerState,
+  CoopRaidRecord,
+  CoopResultSummary,
   EnemyId,
   GameMode,
   GlobalLeaderboardCategory,
@@ -57,6 +62,7 @@ const GUEST_HISTORY_KEY = 'tq3d_guest_history_v1';
 const GUEST_DAILY_WORDS_KEY = 'tq3d_daily_words_v1';
 const GUEST_WB_HITS_KEY = 'tq3d_wb_hits_v1';
 const GUEST_PVP_MATCHES_KEY = 'tq3d_pvp_matches_v1';
+const GUEST_COOP_RAIDS_KEY = 'tq3d_coop_raids_v1';
 
 const FREE_ITEM_KEYS = SHOP_ITEMS.filter((i) => i.free).map((i) => i.key);
 
@@ -194,6 +200,19 @@ interface RecordPvpResultPayload {
   shouldInsertMatch: boolean;
 }
 
+interface RecordCoopResultPayload {
+  roomCode: string;
+  bossId: EnemyId;
+  difficulty: CoopDifficulty;
+  victory: boolean;
+  durationSec: number;
+  squad: CoopPlayerState[];
+  myPeerId: string;
+  myWordsTyped: number;
+  myWpm: number;
+  shouldInsertRecord: boolean;
+}
+
 interface GameStoreValue {
   user: User | null;
   profile: Profile;
@@ -208,6 +227,7 @@ interface GameStoreValue {
   isLeaderboardLoading: boolean;
   worldBossHits: WorldBossHit[];
   recentPvpMatches: PvpMatchRecord[];
+  recentCoopRaids: CoopRaidRecord[];
   worldBossTotalDamage: number;
   myWorldBossDamage: number;
   todayWordsTyped: number;
@@ -245,6 +265,8 @@ interface GameStoreValue {
   recordRunResult: (payload: CompleteRunPayload) => Promise<RunSummary>;
   recordPvpResult: (payload: RecordPvpResultPayload) => Promise<PvpResultSummary>;
   refreshPvpMatches: () => Promise<void>;
+  recordCoopResult: (payload: RecordCoopResultPayload) => Promise<CoopResultSummary>;
+  refreshCoopRaids: () => Promise<void>;
   recordWorldBossHit: (damage: number, wpm: number) => Promise<void>;
   refreshWorldBoss: () => Promise<void>;
   refreshEndlessLeaderboard: () => Promise<void>;
@@ -299,6 +321,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
   );
   const [recentPvpMatches, setRecentPvpMatches] = useState<PvpMatchRecord[]>(() =>
     readLocal<PvpMatchRecord[]>(GUEST_PVP_MATCHES_KEY, [])
+  );
+  const [recentCoopRaids, setRecentCoopRaids] = useState<CoopRaidRecord[]>(() =>
+    readLocal<CoopRaidRecord[]>(GUEST_COOP_RAIDS_KEY, [])
   );
   const [todayWordsTyped, setTodayWordsTyped] = useState<number>(() => {
     const saved = readLocal<{ date: string; words: number }>(GUEST_DAILY_WORDS_KEY, {
@@ -388,6 +413,21 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => b.score - a.score)
       .slice(0, 12);
     setEndlessLeaderboard(localEndless);
+  }, []);
+
+  const refreshCoopRaids = useCallback(async () => {
+    if (supabase) {
+      const { data } = await supabase
+        .from('coop_raids')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(12);
+      if (data) {
+        setRecentCoopRaids(data as CoopRaidRecord[]);
+        return;
+      }
+    }
+    setRecentCoopRaids(readLocal<CoopRaidRecord[]>(GUEST_COOP_RAIDS_KEY, []).slice(0, 12));
   }, []);
 
   const refreshPvpMatches = useCallback(async () => {
@@ -611,6 +651,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         await refreshWorldBoss();
         await refreshEndlessLeaderboard();
         await refreshPvpMatches();
+        await refreshCoopRaids();
 
         supabase.auth.onAuthStateChange(async (_event, nextSession) => {
           if (!active) return;
@@ -642,12 +683,14 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           await refreshWorldBoss();
           await refreshEndlessLeaderboard();
           await refreshPvpMatches();
+          await refreshCoopRaids();
         });
       } else {
         await refreshDailyLeaderboard();
         await refreshWorldBoss();
         await refreshEndlessLeaderboard();
         await refreshPvpMatches();
+        await refreshCoopRaids();
       }
       if (active) setIsLoading(false);
     }
@@ -657,6 +700,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     };
   }, [
     loadAuthenticatedUserData,
+    refreshCoopRaids,
     refreshDailyLeaderboard,
     refreshEndlessLeaderboard,
     refreshPvpMatches,
@@ -1628,6 +1672,113 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     [persistProfilePatch, profile, refreshPvpMatches, user]
   );
 
+  const recordCoopResult = useCallback(
+    async (payload: RecordCoopResultPayload): Promise<CoopResultSummary> => {
+      const sorted = [...payload.squad].sort((a, b) => b.damageDealt - a.damageDealt);
+      const totalDamage = sorted.reduce((sum, p) => sum + (p.damageDealt || 0), 0);
+      const mvp = sorted[0];
+      const mvpName = mvp?.username ?? profile.username;
+      const isMvp = mvp?.peerId === payload.myPeerId;
+      const diffMult = COOP_DIFFICULTIES[payload.difficulty]?.rewardMult ?? 1.0;
+      const mvpBonus = isMvp && payload.victory ? 1.25 : 1.0;
+
+      const xpEarned = Math.round(
+        (payload.victory ? 160 : 60) * diffMult * mvpBonus
+      );
+      const goldEarned = Math.round(
+        (payload.victory ? 120 : 45) * diffMult * mvpBonus
+      );
+      const inkEarned = Math.round(
+        (payload.victory ? 32 : 10) * diffMult * mvpBonus
+      );
+
+      let nextXp = profile.xp + xpEarned;
+      let nextLevel = profile.level;
+      let nextPoints = profile.skill_points;
+      let leveledUp = false;
+      while (nextXp >= getXpForNextLevel(nextLevel)) {
+        nextXp -= getXpForNextLevel(nextLevel);
+        nextLevel += 1;
+        nextPoints += 1;
+        leveledUp = true;
+      }
+
+      const safeWpm = Math.max(0, Math.min(240, Math.round(payload.myWpm)));
+      await persistProfilePatch({
+        xp: nextXp,
+        level: nextLevel,
+        skill_points: nextPoints,
+        gold: profile.gold + goldEarned,
+        ink_shards: profile.ink_shards + inkEarned,
+        best_wpm: Math.max(profile.best_wpm, safeWpm),
+        total_words_typed: profile.total_words_typed + payload.myWordsTyped,
+      });
+
+      const rec: CoopRaidRecord = {
+        room_code: payload.roomCode,
+        boss_id: payload.bossId,
+        difficulty: payload.difficulty,
+        victory: payload.victory,
+        duration_sec: Math.max(1, Math.min(1800, Math.round(payload.durationSec))),
+        total_damage: totalDamage,
+        mvp_name: mvpName,
+        player_count: Math.max(1, Math.min(4, sorted.length)),
+        squad_summary: sorted.map((p) => ({
+          username: p.username,
+          heroClass: p.heroClass,
+          damageDealt: p.damageDealt,
+          wpm: p.wpm,
+          spellsCast: p.spellsCast,
+        })),
+        created_at: new Date().toISOString(),
+      };
+
+      if (user && supabase && payload.shouldInsertRecord) {
+        await supabase.from('coop_raids').insert({
+          room_code: rec.room_code,
+          boss_id: rec.boss_id,
+          difficulty: rec.difficulty,
+          victory: rec.victory,
+          duration_sec: rec.duration_sec,
+          total_damage: rec.total_damage,
+          mvp_name: rec.mvp_name,
+          player_count: rec.player_count,
+          squad_summary: rec.squad_summary,
+          recorded_by: user.id,
+        });
+        await refreshCoopRaids();
+      } else if (!user) {
+        const nextLocal = [rec, ...readLocal<CoopRaidRecord[]>(GUEST_COOP_RAIDS_KEY, [])].slice(
+          0,
+          12
+        );
+        writeLocal(GUEST_COOP_RAIDS_KEY, nextLocal);
+        setRecentCoopRaids(nextLocal);
+      }
+
+      if (leveledUp) {
+        soundEngine.playLevelUp();
+      }
+
+      return {
+        victory: payload.victory,
+        bossId: payload.bossId,
+        difficulty: payload.difficulty,
+        durationSec: rec.duration_sec,
+        totalDamage,
+        mvpName,
+        isMvp,
+        squad: sorted,
+        xpEarned,
+        goldEarned,
+        inkEarned,
+        leveledUp,
+        newLevel: nextLevel,
+      };
+    },
+    [persistProfilePatch, profile, refreshCoopRaids, user]
+  );
+
   const recordWorldBossHit = useCallback(
     async (damage: number, wpm: number) => {
       const safeDmg = Math.max(1, Math.min(50000, Math.round(damage)));
@@ -1840,6 +1991,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     isLeaderboardLoading,
     worldBossHits,
     recentPvpMatches,
+    recentCoopRaids,
     worldBossTotalDamage,
     myWorldBossDamage,
     todayWordsTyped,
@@ -1866,6 +2018,8 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     recordRunResult,
     recordPvpResult,
     refreshPvpMatches,
+    recordCoopResult,
+    refreshCoopRaids,
     recordWorldBossHit,
     refreshWorldBoss,
     refreshEndlessLeaderboard,

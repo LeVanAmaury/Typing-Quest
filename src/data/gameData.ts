@@ -4,6 +4,8 @@ import type {
   BiomeId,
   BuildingDef,
   ClassDef,
+  CoopDifficulty,
+  CoopTeamBuffType,
   DailyCheckinRewardDef,
   DailyModifier,
   DailyQuestDef,
@@ -2255,3 +2257,103 @@ export const PVP_BOT_PROFILES: Record<
     critChance: 0.28,
   },
 };
+
+export const COOP_BOSS_IDS: EnemyId[] = [
+  'stone_golem',
+  'number_lich',
+  'obsidian_dragon',
+  'frost_archon',
+  'ink_titan',
+];
+
+export const COOP_DIFFICULTIES: Record<
+  CoopDifficulty,
+  {
+    name: Record<Lang, string>;
+    hpMult: number;
+    dmgMult: number;
+    rewardMult: number;
+    color: string;
+  }
+> = {
+  normal: {
+    name: { fr: 'Normal', en: 'Normal' },
+    hpMult: 1.0,
+    dmgMult: 1.0,
+    rewardMult: 1.0,
+    color: '#5bc496',
+  },
+  heroic: {
+    name: { fr: 'Héroïque', en: 'Heroic' },
+    hpMult: 1.6,
+    dmgMult: 1.32,
+    rewardMult: 1.55,
+    color: '#b197fc',
+  },
+  mythic: {
+    name: { fr: 'Mythique', en: 'Mythic' },
+    hpMult: 2.4,
+    dmgMult: 1.65,
+    rewardMult: 2.25,
+    color: '#f0c869',
+  },
+};
+
+export function getCoopClassKit(heroClass: HeroClass): {
+  maxHp: number;
+  initialShield: number;
+  baseDamage: number;
+  critMult: number;
+  spellChargePerWord: number;
+  spellDamage: number;
+  buffType: CoopTeamBuffType;
+  buffLabel: Record<Lang, string>;
+  buffDesc: Record<Lang, string>;
+} {
+  if (heroClass === 'Tank') {
+    return {
+      maxHp: 360,
+      initialShield: 35,
+      baseDamage: 18,
+      critMult: 1.35,
+      spellChargePerWord: 22,
+      spellDamage: 38,
+      buffType: 'team_shield',
+      buffLabel: { fr: 'Égide d’Escouade', en: 'Squad Aegis' },
+      buffDesc: {
+        fr: '+40 Bouclier à toute l’escouade.',
+        en: '+40 Shield to the whole squad.',
+      },
+    };
+  }
+  if (heroClass === 'Mage') {
+    return {
+      maxHp: 290,
+      initialShield: 0,
+      baseDamage: 20,
+      critMult: 1.5,
+      spellChargePerWord: 25,
+      spellDamage: 56,
+      buffType: 'team_freeze',
+      buffLabel: { fr: 'Stase Arcanique', en: 'Arcane Stasis' },
+      buffDesc: {
+        fr: 'Fige les chronos de tous les alliés (4.5s).',
+        en: 'Freezes word timers for all allies (4.5s).',
+      },
+    };
+  }
+  return {
+    maxHp: 270,
+    initialShield: 0,
+    baseDamage: 23,
+    critMult: 1.65,
+    spellChargePerWord: 20,
+    spellDamage: 74,
+    buffType: 'team_fury',
+    buffLabel: { fr: 'Fureur Collective', en: 'Squad Fury' },
+    buffDesc: {
+      fr: '+30% dégâts pour toute l’escouade (8s).',
+      en: '+30% damage for the whole squad (8s).',
+    },
+  };
+}
