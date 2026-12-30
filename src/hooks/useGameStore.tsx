@@ -41,6 +41,8 @@ import type {
   HeroClass,
   Lang,
   Profile,
+  PvpMatchRecord,
+  PvpResultSummary,
   RelicEffectKey,
   RunHistoryEntry,
   RunSummary,
@@ -54,6 +56,7 @@ const GUEST_PROGRESS_KEY = 'tq3d_guest_progress_v1';
 const GUEST_HISTORY_KEY = 'tq3d_guest_history_v1';
 const GUEST_DAILY_WORDS_KEY = 'tq3d_daily_words_v1';
 const GUEST_WB_HITS_KEY = 'tq3d_wb_hits_v1';
+const GUEST_PVP_MATCHES_KEY = 'tq3d_pvp_matches_v1';
 
 const FREE_ITEM_KEYS = SHOP_ITEMS.filter((i) => i.free).map((i) => i.key);
 
@@ -99,6 +102,9 @@ function createDefaultProfile(
     collection_score: 0,
     checkin_day: 0,
     last_checkin_date: null,
+    pvp_rating: 1000,
+    pvp_wins: 0,
+    pvp_losses: 0,
   };
 }
 
@@ -118,6 +124,9 @@ function normalizeProfile(p: Partial<Profile> & { id: string; username: string }
     collection_score: p.collection_score ?? 0,
     checkin_day: p.checkin_day ?? 0,
     last_checkin_date: p.last_checkin_date ?? null,
+    pvp_rating: p.pvp_rating ?? 1000,
+    pvp_wins: p.pvp_wins ?? 0,
+    pvp_losses: p.pvp_losses ?? 0,
   };
 }
 
@@ -166,6 +175,25 @@ interface CompleteRunPayload {
   kills?: Record<string, number>;
 }
 
+interface RecordPvpResultPayload {
+  roomCode: string;
+  biome: BiomeId;
+  isBot: boolean;
+  victory: boolean;
+  byForfeit?: boolean;
+  myWpm: number;
+  myAccuracy: number;
+  myMaxCombo: number;
+  myWordsTyped: number;
+  oppId: string | null;
+  oppName: string;
+  oppClass: HeroClass;
+  oppWpm: number;
+  oppRating: number;
+  durationSec: number;
+  shouldInsertMatch: boolean;
+}
+
 interface GameStoreValue {
   user: User | null;
   profile: Profile;
@@ -179,6 +207,7 @@ interface GameStoreValue {
   globalLeaderboard: GlobalLeaderboardRow[];
   isLeaderboardLoading: boolean;
   worldBossHits: WorldBossHit[];
+  recentPvpMatches: PvpMatchRecord[];
   worldBossTotalDamage: number;
   myWorldBossDamage: number;
   todayWordsTyped: number;
@@ -214,6 +243,8 @@ interface GameStoreValue {
   recordRelicDiscovery: (relicId: RelicEffectKey) => Promise<boolean>;
   equipStartingRelic: (relicId: RelicEffectKey | null) => Promise<void>;
   recordRunResult: (payload: CompleteRunPayload) => Promise<RunSummary>;
+  recordPvpResult: (payload: RecordPvpResultPayload) => Promise<PvpResultSummary>;
+  refreshPvpMatches: () => Promise<void>;
   recordWorldBossHit: (damage: number, wpm: number) => Promise<void>;
   refreshWorldBoss: () => Promise<void>;
   refreshEndlessLeaderboard: () => Promise<void>;
@@ -265,6 +296,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     readLocal<WorldBossHit[]>(GUEST_WB_HITS_KEY, []).filter(
       (h) => h.week_key === getCurrentWeekKey()
     )
+  );
+  const [recentPvpMatches, setRecentPvpMatches] = useState<PvpMatchRecord[]>(() =>
+    readLocal<PvpMatchRecord[]>(GUEST_PVP_MATCHES_KEY, [])
   );
   const [todayWordsTyped, setTodayWordsTyped] = useState<number>(() => {
     const saved = readLocal<{ date: string; words: number }>(GUEST_DAILY_WORDS_KEY, {
@@ -356,6 +390,21 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     setEndlessLeaderboard(localEndless);
   }, []);
 
+  const refreshPvpMatches = useCallback(async () => {
+    if (supabase) {
+      const { data } = await supabase
+        .from('pvp_matches')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(12);
+      if (data) {
+        setRecentPvpMatches(data as PvpMatchRecord[]);
+        return;
+      }
+    }
+    setRecentPvpMatches(readLocal<PvpMatchRecord[]>(GUEST_PVP_MATCHES_KEY, []).slice(0, 12));
+  }, []);
+
   const fetchGlobalLeaderboard = useCallback(
     async (category: GlobalLeaderboardCategory, heroClassFilter: HeroClass | 'ALL' = 'ALL') => {
       setIsLeaderboardLoading(true);
@@ -364,7 +413,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           let query = supabase
             .from('profiles')
             .select(
-              'id, username, hero_class, level, ascension_level, best_wpm, best_tower_floor, streak_days, total_words_typed, equipped_title, discovered_relics, collection_score'
+              'id, username, hero_class, level, ascension_level, best_wpm, best_tower_floor, streak_days, total_words_typed, equipped_title, discovered_relics, collection_score, pvp_rating, pvp_wins, pvp_losses'
             );
           if (heroClassFilter !== 'ALL') {
             query = query.eq('hero_class', heroClassFilter);
@@ -384,6 +433,10 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
             query = query
               .order('collection_score', { ascending: false })
               .order('level', { ascending: false });
+          } else if (category === 'pvp') {
+            query = query
+              .order('pvp_rating', { ascending: false })
+              .order('pvp_wins', { ascending: false });
           } else {
             query = query
               .order('streak_days', { ascending: false })
@@ -408,6 +461,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
                     ? row.discovered_relics
                     : {},
                 collection_score: row.collection_score ?? 0,
+                pvp_rating: row.pvp_rating ?? 1000,
+                pvp_wins: row.pvp_wins ?? 0,
+                pvp_losses: row.pvp_losses ?? 0,
               }))
             );
             return;
@@ -428,6 +484,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
               equipped_title: profile.equipped_title,
               discovered_relics: profile.discovered_relics,
               collection_score: profile.collection_score,
+              pvp_rating: profile.pvp_rating,
+              pvp_wins: profile.pvp_wins,
+              pvp_losses: profile.pvp_losses,
             },
           ]);
         } else {
@@ -551,6 +610,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         await refreshDailyLeaderboard();
         await refreshWorldBoss();
         await refreshEndlessLeaderboard();
+        await refreshPvpMatches();
 
         supabase.auth.onAuthStateChange(async (_event, nextSession) => {
           if (!active) return;
@@ -581,11 +641,13 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           await refreshDailyLeaderboard();
           await refreshWorldBoss();
           await refreshEndlessLeaderboard();
+          await refreshPvpMatches();
         });
       } else {
         await refreshDailyLeaderboard();
         await refreshWorldBoss();
         await refreshEndlessLeaderboard();
+        await refreshPvpMatches();
       }
       if (active) setIsLoading(false);
     }
@@ -593,7 +655,13 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [loadAuthenticatedUserData, refreshDailyLeaderboard, refreshEndlessLeaderboard, refreshWorldBoss]);
+  }, [
+    loadAuthenticatedUserData,
+    refreshDailyLeaderboard,
+    refreshEndlessLeaderboard,
+    refreshPvpMatches,
+    refreshWorldBoss,
+  ]);
 
   const persistProfilePatch = useCallback(
     async (patch: Partial<Profile>) => {
@@ -1423,6 +1491,143 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       .reduce((sum, h) => sum + (h.damage || 0), 0);
   }, [worldBossHits, user]);
 
+  const recordPvpResult = useCallback(
+    async (payload: RecordPvpResultPayload): Promise<PvpResultSummary> => {
+      const safeMyWpm = Math.max(0, Math.min(240, Math.round(payload.myWpm)));
+      const safeOppWpm = Math.max(0, Math.min(240, Math.round(payload.oppWpm)));
+      const safeAcc = Math.max(0, Math.min(100, Math.round(payload.myAccuracy)));
+      const safeDuration = Math.max(1, Math.min(1800, Math.round(payload.durationSec)));
+
+      let eloDelta = 0;
+      let newRating = profile.pvp_rating;
+      if (!payload.isBot) {
+        const expected = 1 / (1 + Math.pow(10, (payload.oppRating - profile.pvp_rating) / 400));
+        eloDelta = payload.victory
+          ? Math.max(8, Math.round(24 * (1 - expected)))
+          : -Math.max(6, Math.round(24 * expected));
+        newRating = Math.max(600, profile.pvp_rating + eloDelta);
+      }
+
+      const xpEarned = payload.isBot
+        ? payload.victory
+          ? 55
+          : 25
+        : payload.victory
+        ? 120
+        : 55;
+      const goldEarned = payload.isBot
+        ? payload.victory
+          ? 40
+          : 18
+        : payload.victory
+        ? 90
+        : 40;
+      const inkEarned = payload.isBot
+        ? payload.victory
+          ? 10
+          : 4
+        : payload.victory
+        ? 24
+        : 10;
+
+      let nextXp = profile.xp + xpEarned;
+      let nextLevel = profile.level;
+      let nextPoints = profile.skill_points;
+      let leveledUp = false;
+      while (nextXp >= getXpForNextLevel(nextLevel)) {
+        nextXp -= getXpForNextLevel(nextLevel);
+        nextLevel += 1;
+        nextPoints += 1;
+        leveledUp = true;
+      }
+
+      const patch: Partial<Profile> = {
+        xp: nextXp,
+        level: nextLevel,
+        skill_points: nextPoints,
+        gold: profile.gold + goldEarned,
+        ink_shards: profile.ink_shards + inkEarned,
+        best_wpm: Math.max(profile.best_wpm, safeMyWpm),
+        total_words_typed: profile.total_words_typed + payload.myWordsTyped,
+      };
+      if (!payload.isBot) {
+        patch.pvp_rating = newRating;
+        patch.pvp_wins = profile.pvp_wins + (payload.victory ? 1 : 0);
+        patch.pvp_losses = profile.pvp_losses + (payload.victory ? 0 : 1);
+      }
+      await persistProfilePatch(patch);
+
+      const rec: PvpMatchRecord = {
+        room_code: payload.roomCode,
+        winner_id: payload.victory ? (user?.id ?? null) : payload.oppId,
+        winner_name: payload.victory ? profile.username : payload.oppName,
+        winner_class: payload.victory ? profile.hero_class : payload.oppClass,
+        winner_wpm: payload.victory ? safeMyWpm : safeOppWpm,
+        loser_id: payload.victory ? payload.oppId : (user?.id ?? null),
+        loser_name: payload.victory ? payload.oppName : profile.username,
+        loser_class: payload.victory ? payload.oppClass : profile.hero_class,
+        loser_wpm: payload.victory ? safeOppWpm : safeMyWpm,
+        biome: payload.biome,
+        duration_sec: safeDuration,
+        elo_delta: payload.isBot ? 0 : Math.abs(eloDelta),
+        is_bot: payload.isBot,
+        created_at: new Date().toISOString(),
+      };
+
+      if (user && supabase && payload.shouldInsertMatch) {
+        await supabase.from('pvp_matches').insert({
+          room_code: rec.room_code,
+          winner_id: rec.winner_id,
+          winner_name: rec.winner_name,
+          winner_class: rec.winner_class,
+          winner_wpm: rec.winner_wpm,
+          loser_id: rec.loser_id,
+          loser_name: rec.loser_name,
+          loser_class: rec.loser_class,
+          loser_wpm: rec.loser_wpm,
+          biome: rec.biome,
+          duration_sec: rec.duration_sec,
+          elo_delta: rec.elo_delta,
+          is_bot: rec.is_bot,
+        });
+        await refreshPvpMatches();
+      } else if (!user) {
+        const nextLocal = [rec, ...readLocal<PvpMatchRecord[]>(GUEST_PVP_MATCHES_KEY, [])].slice(
+          0,
+          12
+        );
+        writeLocal(GUEST_PVP_MATCHES_KEY, nextLocal);
+        setRecentPvpMatches(nextLocal);
+      }
+
+      if (leveledUp) {
+        soundEngine.playLevelUp();
+      }
+
+      return {
+        victory: payload.victory,
+        byForfeit: payload.byForfeit,
+        isBot: payload.isBot,
+        myWpm: safeMyWpm,
+        myAccuracy: safeAcc,
+        myMaxCombo: payload.myMaxCombo,
+        myWordsTyped: payload.myWordsTyped,
+        oppWpm: safeOppWpm,
+        oppName: payload.oppName,
+        oppClass: payload.oppClass,
+        eloDelta,
+        newRating,
+        xpEarned,
+        goldEarned,
+        inkEarned,
+        leveledUp,
+        newLevel: nextLevel,
+        durationSec: safeDuration,
+      };
+    },
+    [persistProfilePatch, profile, refreshPvpMatches, user]
+  );
+
   const recordWorldBossHit = useCallback(
     async (damage: number, wpm: number) => {
       const safeDmg = Math.max(1, Math.min(50000, Math.round(damage)));
@@ -1634,6 +1839,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     globalLeaderboard,
     isLeaderboardLoading,
     worldBossHits,
+    recentPvpMatches,
     worldBossTotalDamage,
     myWorldBossDamage,
     todayWordsTyped,
@@ -1658,6 +1864,8 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     recordRelicDiscovery,
     equipStartingRelic,
     recordRunResult,
+    recordPvpResult,
+    refreshPvpMatches,
     recordWorldBossHit,
     refreshWorldBoss,
     refreshEndlessLeaderboard,

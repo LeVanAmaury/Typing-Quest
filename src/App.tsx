@@ -11,13 +11,23 @@ import type { AdventureSubView } from './components/ui/AdventureHubView';
 import { AuthModal } from './components/ui/AuthModal';
 import { SanctuaryOverlay } from './components/ui/SanctuaryOverlay';
 import { TopBar } from './components/ui/TopBar';
-import type { ActiveCombatConfig, BiomeId, EnemyId, QuestDef, ViewId } from './types/game';
+import type {
+  ActiveCombatConfig,
+  BiomeId,
+  EnemyId,
+  PvpMatchConfig,
+  QuestDef,
+  ViewId,
+} from './types/game';
 
 const AdventureHubView = lazy(() =>
   import('./components/ui/AdventureHubView').then((m) => ({ default: m.AdventureHubView }))
 );
 const CombatView = lazy(() =>
   import('./components/ui/CombatView').then((m) => ({ default: m.CombatView }))
+);
+const PvpCombatView = lazy(() =>
+  import('./components/ui/PvpCombatView').then((m) => ({ default: m.PvpCombatView }))
 );
 const HeroProfileView = lazy(() =>
   import('./components/ui/HeroProfileView').then((m) => ({ default: m.HeroProfileView }))
@@ -31,6 +41,7 @@ const TrainingView = lazy(() =>
 
 const ADVENTURE_SUB_VIEWS: AdventureSubView[] = [
   'daily',
+  'pvp',
   'expeditions',
   'bosses',
   'tower',
@@ -45,6 +56,8 @@ function TypingQuestApp() {
   const [authOpen, setAuthOpen] = useState(false);
   const [combatConfig, setCombatConfig] = useState<ActiveCombatConfig | null>(null);
   const [combatKey, setCombatKey] = useState(1);
+  const [pvpConfig, setPvpConfig] = useState<PvpMatchConfig | null>(null);
+  const [pvpKey, setPvpKey] = useState(1);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -58,6 +71,12 @@ function TypingQuestApp() {
     setCombatConfig(cfg);
     setCombatKey((k) => k + 1);
     setView('combat');
+  };
+
+  const handleStartPvpMatch = (cfg: PvpMatchConfig) => {
+    setPvpConfig(cfg);
+    setPvpKey((k) => k + 1);
+    setView('pvp_combat');
   };
 
   const handleStartDaily = () => {
@@ -158,7 +177,7 @@ function TypingQuestApp() {
 
   return (
     <div className="grimoire-bg min-h-screen w-full text-[#efe9dc]">
-      {view !== 'combat' && (
+      {view !== 'combat' && view !== 'pvp_combat' && (
         <TopBar
           activeView={view}
           onNavigate={setView}
@@ -187,6 +206,7 @@ function TypingQuestApp() {
             onStartBoss={handleStartBoss}
             onStartEndless={handleStartEndless}
             onStartWorldBoss={handleStartWorldBoss}
+            onStartPvpMatch={handleStartPvpMatch}
             onOpenAuth={() => setAuthOpen(true)}
           />
         )}
@@ -199,6 +219,31 @@ function TypingQuestApp() {
             config={combatConfig}
             onExit={() => setView('sanctuary')}
             onReplay={() => setCombatKey((k) => k + 1)}
+          />
+        )}
+        {view === 'pvp_combat' && pvpConfig && (
+          <PvpCombatView
+            key={pvpKey}
+            config={pvpConfig}
+            onExit={() => {
+              setPvpConfig(null);
+              setView('pvp');
+            }}
+            onRematchBot={
+              pvpConfig.isBot
+                ? () => {
+                    setPvpConfig((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            seed: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+                          }
+                        : null
+                    );
+                    setPvpKey((k) => k + 1);
+                  }
+                : undefined
+            }
           />
         )}
       </Suspense>

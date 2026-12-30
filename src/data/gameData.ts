@@ -13,6 +13,7 @@ import type {
   HeroClass,
   Lang,
   MasteryTierDef,
+  PvpBotDifficulty,
   QuestDef,
   RelicDef,
   RelicEffectKey,
@@ -2132,5 +2133,125 @@ export const UI_TEXT: Record<
     level: 'Lvl',
     gold: 'Gold',
     ink: 'Ink',
+  },
+};
+
+export function getPvpRankTier(rating: number): {
+  name: Record<Lang, string>;
+  color: string;
+  minRating: number;
+} {
+  if (rating >= 1700) {
+    return { name: { fr: 'Archimage', en: 'Archmage' }, color: '#f472b6', minRating: 1700 };
+  }
+  if (rating >= 1450) {
+    return { name: { fr: 'Obsidienne', en: 'Obsidian' }, color: '#b197fc', minRating: 1450 };
+  }
+  if (rating >= 1250) {
+    return { name: { fr: 'Or', en: 'Gold' }, color: '#f0c869', minRating: 1250 };
+  }
+  if (rating >= 1100) {
+    return { name: { fr: 'Argent', en: 'Silver' }, color: '#cbd5e1', minRating: 1100 };
+  }
+  if (rating >= 950) {
+    return { name: { fr: 'Bronze', en: 'Bronze' }, color: '#cd8c52', minRating: 950 };
+  }
+  return { name: { fr: 'Novice', en: 'Novice' }, color: '#9d95a8', minRating: 0 };
+}
+
+export interface PvpClassStatDef {
+  maxHp: number;
+  initialShield: number;
+  baseDamage: number;
+  critMult: number;
+  spellChargePerWord: number;
+  spellDamage: number;
+  spellShield?: number;
+  spellFreezeMs?: number;
+  spellCurses: number;
+}
+
+export function getPvpClassStats(heroClass: HeroClass): PvpClassStatDef {
+  if (heroClass === 'Tank') {
+    return {
+      maxHp: 400,
+      initialShield: 30,
+      baseDamage: 18,
+      critMult: 1.35,
+      spellChargePerWord: 22,
+      spellDamage: 36,
+      spellShield: 55,
+      spellCurses: 1,
+    };
+  }
+  if (heroClass === 'Mage') {
+    return {
+      maxHp: 340,
+      initialShield: 0,
+      baseDamage: 20,
+      critMult: 1.5,
+      spellChargePerWord: 26,
+      spellDamage: 52,
+      spellFreezeMs: 4000,
+      spellCurses: 2,
+    };
+  }
+  return {
+    maxHp: 320,
+    initialShield: 0,
+    baseDamage: 22,
+    critMult: 1.65,
+    spellChargePerWord: 20,
+    spellDamage: 72,
+    spellCurses: 2,
+  };
+}
+
+export const PVP_BOT_PROFILES: Record<
+  PvpBotDifficulty,
+  {
+    name: Record<Lang, string>;
+    heroClass: HeroClass;
+    weaponKey: string;
+    auraKey: string;
+    targetWpm: number;
+    rating: number;
+    level: number;
+    wordIntervalMs: number;
+    critChance: number;
+  }
+> = {
+  apprentice: {
+    name: { fr: 'Duelliste Apprenti', en: 'Apprentice Duelist' },
+    heroClass: 'Tank',
+    weaponKey: 'weapon_ember',
+    auraKey: 'aura_none',
+    targetWpm: 36,
+    rating: 950,
+    level: 6,
+    wordIntervalMs: 2800,
+    critChance: 0.14,
+  },
+  champion: {
+    name: { fr: 'Champion Écarlate', en: 'Crimson Champion' },
+    heroClass: 'Berserker',
+    weaponKey: 'weapon_gold',
+    auraKey: 'aura_flame',
+    targetWpm: 56,
+    rating: 1180,
+    level: 16,
+    wordIntervalMs: 1950,
+    critChance: 0.22,
+  },
+  grandmaster: {
+    name: { fr: 'Grand Maître du Néant', en: 'Void Grandmaster' },
+    heroClass: 'Mage',
+    weaponKey: 'weapon_void',
+    auraKey: 'aura_stellar',
+    targetWpm: 82,
+    rating: 1480,
+    level: 30,
+    wordIntervalMs: 1350,
+    critChance: 0.28,
   },
 };

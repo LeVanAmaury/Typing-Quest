@@ -24,11 +24,14 @@ export type GameMode =
   | 'quest'
   | 'training'
   | 'world_boss'
-  | 'endless';
+  | 'endless'
+  | 'pvp';
 export type WordPool = 'simple' | 'punctuation' | 'numbers' | 'code' | 'quotes' | 'long_words';
 export type ViewId =
   | 'sanctuary'
   | 'daily'
+  | 'pvp'
+  | 'pvp_combat'
   | 'tower'
   | 'world_boss'
   | 'expeditions'
@@ -76,6 +79,9 @@ export interface Profile {
   collection_score: number;
   checkin_day: number;
   last_checkin_date: string | null;
+  pvp_rating: number;
+  pvp_wins: number;
+  pvp_losses: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -384,7 +390,7 @@ export interface DailyCheckinRewardDef {
   label: Record<Lang, string>;
 }
 
-export type GlobalLeaderboardCategory = 'wpm' | 'tower' | 'prestige' | 'collection' | 'streak';
+export type GlobalLeaderboardCategory = 'wpm' | 'tower' | 'prestige' | 'collection' | 'streak' | 'pvp';
 
 export interface GlobalLeaderboardRow {
   id: string;
@@ -399,6 +405,9 @@ export interface GlobalLeaderboardRow {
   equipped_title: string | null;
   discovered_relics: Record<string, number>;
   collection_score: number;
+  pvp_rating: number;
+  pvp_wins: number;
+  pvp_losses: number;
 }
 
 export interface MasteryTierDef {
@@ -417,4 +426,72 @@ export interface TowerMilestoneDef {
   rewardInk: number;
   rewardXp: number;
   lootItemKey?: string;
+}
+
+export type PvpBotDifficulty = 'apprentice' | 'champion' | 'grandmaster';
+
+export interface PvpFighterInfo {
+  peerId: string;
+  userId: string | null;
+  username: string;
+  heroClass: HeroClass;
+  level: number;
+  ascensionLevel: number;
+  weaponKey: string;
+  auraKey: string;
+  title: string | null;
+  rating: number;
+  ready?: boolean;
+}
+
+export interface PvpMatchConfig {
+  roomCode: string;
+  seed: string;
+  biome: BiomeId;
+  lang: Lang;
+  isBot: boolean;
+  botDifficulty?: PvpBotDifficulty;
+  isHost: boolean;
+  me: PvpFighterInfo;
+  opponent: PvpFighterInfo;
+  channel?: import('@supabase/supabase-js').RealtimeChannel | null;
+}
+
+export interface PvpMatchRecord {
+  id?: number;
+  room_code: string;
+  winner_id?: string | null;
+  winner_name: string;
+  winner_class: HeroClass;
+  winner_wpm: number;
+  loser_id?: string | null;
+  loser_name: string;
+  loser_class: HeroClass;
+  loser_wpm: number;
+  biome: BiomeId;
+  duration_sec: number;
+  elo_delta: number;
+  is_bot: boolean;
+  created_at: string;
+}
+
+export interface PvpResultSummary {
+  victory: boolean;
+  byForfeit?: boolean;
+  isBot: boolean;
+  myWpm: number;
+  myAccuracy: number;
+  myMaxCombo: number;
+  myWordsTyped: number;
+  oppWpm: number;
+  oppName: string;
+  oppClass: HeroClass;
+  eloDelta: number;
+  newRating: number;
+  xpEarned: number;
+  goldEarned: number;
+  inkEarned: number;
+  leveledUp: boolean;
+  newLevel: number;
+  durationSec: number;
 }

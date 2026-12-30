@@ -12,6 +12,7 @@ import {
   Hammer,
   Layers,
   Sparkles,
+  Swords,
   TowerControl,
   Trophy,
   X,
@@ -164,6 +165,14 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
             <span className="font-fantasy uppercase">
               {lang === 'fr' ? 'Partir à l’Aventure' : 'Embark'}
             </span>
+          </button>
+
+          <button
+            onClick={() => onNavigate('pvp')}
+            className="rpg-btn-ghost flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+          >
+            <Swords className="h-3.5 w-3.5 text-[#c9444c]" />
+            <span>{lang === 'fr' ? 'Duel 1v1' : '1v1 Duel'}</span>
           </button>
 
           <button

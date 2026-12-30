@@ -1,15 +1,17 @@
-import { Calendar, Compass, Crown, Layers, Skull, Trophy } from 'lucide-react';
+import { Calendar, Compass, Crown, Layers, Skull, Swords, Trophy } from 'lucide-react';
 import { useGameStore } from '../../hooks/useGameStore';
-import type { BiomeId, EnemyId, ViewId } from '../../types/game';
+import type { BiomeId, EnemyId, PvpMatchConfig, ViewId } from '../../types/game';
 import { BossesView } from './BossesView';
 import { DailyRunView } from './DailyRunView';
 import { EndlessTowerView } from './EndlessTowerView';
 import { ExpeditionsView } from './ExpeditionsView';
 import { LeaderboardView } from './LeaderboardView';
+import { PvpLobbyView } from './PvpLobbyView';
 import { WorldBossView } from './WorldBossView';
 
 export type AdventureSubView =
   | 'daily'
+  | 'pvp'
   | 'expeditions'
   | 'bosses'
   | 'tower'
@@ -24,6 +26,7 @@ interface AdventureHubViewProps {
   onStartBoss: (bossId: EnemyId, tier: number) => void;
   onStartEndless: (startFloor: number) => void;
   onStartWorldBoss: () => void;
+  onStartPvpMatch: (cfg: PvpMatchConfig) => void;
   onOpenAuth?: () => void;
 }
 
@@ -35,6 +38,7 @@ export function AdventureHubView({
   onStartBoss,
   onStartEndless,
   onStartWorldBoss,
+  onStartPvpMatch,
   onOpenAuth,
 }: AdventureHubViewProps) {
   const { profile } = useGameStore();
@@ -42,6 +46,7 @@ export function AdventureHubView({
 
   const tabs: { id: AdventureSubView; label: string; icon: typeof Calendar }[] = [
     { id: 'daily', label: lang === 'fr' ? 'Donjon du Jour' : 'Daily Run', icon: Calendar },
+    { id: 'pvp', label: lang === 'fr' ? 'Duel 1v1' : '1v1 Duel', icon: Swords },
     { id: 'expeditions', label: lang === 'fr' ? 'Expéditions' : 'Expeditions', icon: Compass },
     { id: 'bosses', label: lang === 'fr' ? 'Antre des Boss' : 'Boss Lair', icon: Skull },
     { id: 'tower', label: lang === 'fr' ? 'Tour Infinie' : 'Endless Spire', icon: Layers },
@@ -74,6 +79,9 @@ export function AdventureHubView({
       </div>
 
       {activeSubView === 'daily' && <DailyRunView onStartDaily={onStartDaily} embedded />}
+      {activeSubView === 'pvp' && (
+        <PvpLobbyView embedded onStartMatch={onStartPvpMatch} onOpenAuth={onOpenAuth} />
+      )}
       {activeSubView === 'expeditions' && (
         <ExpeditionsView onStartBiome={onStartBiome} embedded />
       )}

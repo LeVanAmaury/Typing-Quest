@@ -10,6 +10,7 @@ import {
   Sparkles,
   Star,
   Sword,
+  Swords,
   Trophy,
 } from 'lucide-react';
 import { CLASSES, getDiscoveredRelicCount } from '../../data/gameData';
@@ -44,6 +45,7 @@ export function LeaderboardView({ embedded, onOpenAuth }: LeaderboardViewProps) 
     icon: typeof Gauge;
   }[] = [
     { id: 'wpm', label: lang === 'fr' ? 'Record WPM' : 'Best WPM', icon: Gauge },
+    { id: 'pvp', label: lang === 'fr' ? 'Duel 1v1' : '1v1 Duel', icon: Swords },
     { id: 'tower', label: lang === 'fr' ? 'Tour Infinie' : 'Endless Spire', icon: Layers },
     { id: 'prestige', label: 'Ascension', icon: Star },
     { id: 'collection', label: 'Collection', icon: Sparkles },
@@ -61,6 +63,8 @@ export function LeaderboardView({ embedded, onOpenAuth }: LeaderboardViewProps) 
     switch (category) {
       case 'wpm':
         return { value: `${row.best_wpm}`, unit: 'WPM' };
+      case 'pvp':
+        return { value: `${row.pvp_rating}`, unit: 'ELO' };
       case 'tower':
         return { value: `${row.best_tower_floor}`, unit: lang === 'fr' ? 'Étage' : 'Floor' };
       case 'prestige':
@@ -81,6 +85,10 @@ export function LeaderboardView({ embedded, onOpenAuth }: LeaderboardViewProps) 
         return `${lang === 'fr' ? 'Niv.' : 'Lvl'} ${row.level} · ${row.total_words_typed} ${
           lang === 'fr' ? 'mots' : 'words'
         }`;
+      case 'pvp':
+        return `${row.pvp_wins}${lang === 'fr' ? 'V' : 'W'} · ${row.pvp_losses}${
+          lang === 'fr' ? 'D' : 'L'
+        } · ${row.best_wpm} WPM`;
       case 'tower':
         return `${row.best_wpm} WPM · ${lang === 'fr' ? 'Niv.' : 'Lvl'} ${row.level}`;
       case 'prestige':
