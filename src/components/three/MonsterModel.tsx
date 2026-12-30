@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ENEMIES } from '../../data/gameData';
@@ -14,7 +14,7 @@ interface MonsterModelProps {
   enraged?: boolean;
 }
 
-export function MonsterModel({
+export const MonsterModel = memo(function MonsterModel({
   enemyId,
   animState = 'idle',
   position = [0, 0, 0],
@@ -510,4 +510,4 @@ export function MonsterModel({
       </group>
     </group>
   );
-}
+});

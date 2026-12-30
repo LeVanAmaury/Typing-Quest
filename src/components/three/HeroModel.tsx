@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAuraColor, getWeaponColor } from '../../data/gameData';
@@ -18,7 +18,7 @@ interface HeroModelProps {
   overdrive?: boolean;
 }
 
-export function HeroModel({
+export const HeroModel = memo(function HeroModel({
   heroClass,
   weaponKey = 'starter',
   auraKey = 'aura_none',
@@ -470,4 +470,4 @@ export function HeroModel({
       </group>
     </group>
   );
-}
+});

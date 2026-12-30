@@ -79,7 +79,7 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-40 border-b border-[#d9a441]/20 bg-[#0d0c10]/92 backdrop-blur-md">
+      <header className="fixed top-0 left-0 right-0 z-40 border-b border-[#d9a441]/20 bg-[#0d0c10]/96">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 px-2.5 sm:px-4 lg:gap-2 lg:px-5">
           {/* Brand Crest */}
           <button
@@ -210,7 +210,7 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
       {/* Mobile Bottom Dock — 5 Fixed Icons, zero horizontal scroll */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-[#d9a441]/25 bg-[#0d0c10]/96 backdrop-blur-md md:hidden"
+        className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-[#d9a441]/25 bg-[#0d0c10]/98 md:hidden"
       >
         {navPillars.map((item) => {
           const Icon = item.icon;

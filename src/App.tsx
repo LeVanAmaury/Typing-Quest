@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BIOMES,
   ENEMIES,
@@ -7,15 +7,27 @@ import {
   getWeeklyWorldBoss,
 } from './data/gameData';
 import { GameStoreProvider, useGameStore } from './hooks/useGameStore';
-import { AdventureHubView, type AdventureSubView } from './components/ui/AdventureHubView';
+import type { AdventureSubView } from './components/ui/AdventureHubView';
 import { AuthModal } from './components/ui/AuthModal';
-import { CombatView } from './components/ui/CombatView';
-import { HeroProfileView } from './components/ui/HeroProfileView';
-import { QuestsView } from './components/ui/QuestsView';
 import { SanctuaryOverlay } from './components/ui/SanctuaryOverlay';
 import { TopBar } from './components/ui/TopBar';
-import { TrainingView } from './components/ui/TrainingView';
 import type { ActiveCombatConfig, BiomeId, EnemyId, QuestDef, ViewId } from './types/game';
+
+const AdventureHubView = lazy(() =>
+  import('./components/ui/AdventureHubView').then((m) => ({ default: m.AdventureHubView }))
+);
+const CombatView = lazy(() =>
+  import('./components/ui/CombatView').then((m) => ({ default: m.CombatView }))
+);
+const HeroProfileView = lazy(() =>
+  import('./components/ui/HeroProfileView').then((m) => ({ default: m.HeroProfileView }))
+);
+const QuestsView = lazy(() =>
+  import('./components/ui/QuestsView').then((m) => ({ default: m.QuestsView }))
+);
+const TrainingView = lazy(() =>
+  import('./components/ui/TrainingView').then((m) => ({ default: m.TrainingView }))
+);
 
 const ADVENTURE_SUB_VIEWS: AdventureSubView[] = [
   'daily',
@@ -157,29 +169,39 @@ function TypingQuestApp() {
       {view === 'sanctuary' && (
         <SanctuaryOverlay onNavigate={setView} onStartDaily={handleStartDaily} />
       )}
-      {isAdventureView && (
-        <AdventureHubView
-          activeSubView={view as AdventureSubView}
-          onSelectSubView={setView}
-          onStartDaily={handleStartDaily}
-          onStartBiome={handleStartBiome}
-          onStartBoss={handleStartBoss}
-          onStartEndless={handleStartEndless}
-          onStartWorldBoss={handleStartWorldBoss}
-          onOpenAuth={() => setAuthOpen(true)}
-        />
-      )}
-      {view === 'quests' && <QuestsView onStartQuest={handleStartQuest} />}
-      {view === 'training' && <TrainingView />}
-      {view === 'hero' && <HeroProfileView />}
-      {view === 'combat' && combatConfig && (
-        <CombatView
-          key={combatKey}
-          config={combatConfig}
-          onExit={() => setView('sanctuary')}
-          onReplay={() => setCombatKey((k) => k + 1)}
-        />
-      )}
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen w-full items-center justify-center bg-[#0d0c10]">
+            <div className="text-xs font-semibold tracking-[0.22em] text-[#d9a441] uppercase">
+              {lang === 'fr' ? 'Chargement...' : 'Loading...'}
+            </div>
+          </div>
+        }
+      >
+        {isAdventureView && (
+          <AdventureHubView
+            activeSubView={view as AdventureSubView}
+            onSelectSubView={setView}
+            onStartDaily={handleStartDaily}
+            onStartBiome={handleStartBiome}
+            onStartBoss={handleStartBoss}
+            onStartEndless={handleStartEndless}
+            onStartWorldBoss={handleStartWorldBoss}
+            onOpenAuth={() => setAuthOpen(true)}
+          />
+        )}
+        {view === 'quests' && <QuestsView onStartQuest={handleStartQuest} />}
+        {view === 'training' && <TrainingView />}
+        {view === 'hero' && <HeroProfileView />}
+        {view === 'combat' && combatConfig && (
+          <CombatView
+            key={combatKey}
+            config={combatConfig}
+            onExit={() => setView('sanctuary')}
+            onReplay={() => setCombatKey((k) => k + 1)}
+          />
+        )}
+      </Suspense>
 
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
 

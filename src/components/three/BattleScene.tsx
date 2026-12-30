@@ -1,7 +1,9 @@
-import { useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, Stars } from '@react-three/drei';
+import { Stars } from '@react-three/drei';
 import * as THREE from 'three';
+
+const _battleDummy = new THREE.Object3D();
 import { BIOMES } from '../../data/gameData';
 import type { BiomeId, EnemyId, HeroClass } from '../../types/game';
 import { HeroModel, type HeroAnimState } from './HeroModel';
@@ -32,7 +34,7 @@ interface BattleSceneProps {
 }
 
 function ArenaWeather({ color, count = 24 }: { color: string; count?: number }) {
-  const ref = useRef<THREE.Group>(null);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
   const particles = useMemo(
     () =>
       Array.from({ length: count }, (_, i) => ({
@@ -45,27 +47,29 @@ function ArenaWeather({ color, count = 24 }: { color: string; count?: number }) 
   );
 
   useFrame((state) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
     const t = state.clock.elapsedTime;
-    if (!ref.current) return;
-    ref.current.children.forEach((child, i) => {
+    for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
-      child.position.set(
+      _battleDummy.position.set(
         p.x + Math.sin(t * 0.7 + i) * 0.35,
         ((p.y + t * p.speed) % 6.2) + 0.2,
         p.z
       );
-    });
+      _battleDummy.rotation.set(0, 0, 0);
+      _battleDummy.scale.set(1, 1, 1);
+      _battleDummy.updateMatrix();
+      mesh.setMatrixAt(i, _battleDummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
-    <group ref={ref}>
-      {particles.map((_, i) => (
-        <mesh key={i}>
-          <octahedronGeometry args={[0.055, 0]} />
-          <meshBasicMaterial color={color} transparent opacity={0.68} />
-        </mesh>
-      ))}
-    </group>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, particles.length]} frustumCulled={false}>
+      <octahedronGeometry args={[0.055, 0]} />
+      <meshBasicMaterial color={color} transparent opacity={0.68} />
+    </instancedMesh>
   );
 }
 
@@ -95,7 +99,6 @@ function ArenaBrazier({ position }: { position: [number, number, number] }) {
           flatShading
         />
       </mesh>
-      <pointLight position={[0, 1.9, 0]} color="#f5a642" intensity={2.1} distance={7.5} />
     </group>
   );
 }
@@ -127,7 +130,7 @@ function ProjectileBolt({ event }: { event: ProjectileEvent }) {
 }
 
 function HitBurst({ event }: { event: ProjectileEvent }) {
-  const groupRef = useRef<THREE.Group>(null);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
   const age = useRef(0);
   const dirs = useMemo(
     () =>
@@ -139,29 +142,37 @@ function HitBurst({ event }: { event: ProjectileEvent }) {
   );
 
   useFrame((_, delta) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
     age.current += delta;
-    if (!groupRef.current) return;
     const t = Math.max(0, age.current - 0.16);
-    groupRef.current.visible = t > 0 && t < 0.55;
-    if (!groupRef.current.visible) return;
+    const visible = t > 0 && t < 0.55;
+    mesh.visible = visible;
+    if (!visible) return;
     const spread = t * (event.isSpell ? 4.2 : 2.8);
-    const scale = Math.max(0.01, 1 - t / 0.55);
-    groupRef.current.children.forEach((child, idx) => {
+    const scale = Math.max(0.01, 1 - t / 0.55) * (event.isCrit ? 1.3 : 1);
+    for (let idx = 0; idx < dirs.length; idx++) {
       const d = dirs[idx];
-      child.position.set(d[0] * spread, d[1] * spread, d[2] * spread);
-      child.scale.setScalar(scale * (event.isCrit ? 1.3 : 1));
-    });
+      _battleDummy.position.set(d[0] * spread, d[1] * spread, d[2] * spread);
+      _battleDummy.rotation.set(0, 0, 0);
+      _battleDummy.scale.setScalar(scale);
+      _battleDummy.updateMatrix();
+      mesh.setMatrixAt(idx, _battleDummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
-    <group ref={groupRef} position={[event.fromHero ? 2.4 : -2.4, 1.45, 0]} visible={false}>
-      {dirs.map((_, i) => (
-        <mesh key={i}>
-          <octahedronGeometry args={[0.14, 0]} />
-          <meshStandardMaterial color={event.color} emissive={event.color} emissiveIntensity={2.8} flatShading />
-        </mesh>
-      ))}
-    </group>
+    <instancedMesh
+      ref={meshRef}
+      args={[undefined, undefined, dirs.length]}
+      position={[event.fromHero ? 2.4 : -2.4, 1.45, 0]}
+      visible={false}
+      frustumCulled={false}
+    >
+      <octahedronGeometry args={[0.14, 0]} />
+      <meshStandardMaterial color={event.color} emissive={event.color} emissiveIntensity={2.8} flatShading />
+    </instancedMesh>
   );
 }
 
@@ -296,7 +307,7 @@ function BiomeProps({ biomeId }: { biomeId: BiomeId }) {
   );
 }
 
-export function BattleScene({
+export const BattleScene = memo(function BattleScene({
   biomeId,
   heroClass,
   weaponKey,
@@ -316,8 +327,10 @@ export function BattleScene({
   return (
     <Canvas
       shadows
+      dpr={[1, 1.5]}
       gl={{
         antialias: true,
+        powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.08,
       }}
@@ -330,10 +343,23 @@ export function BattleScene({
       {/* 3-Point Dramatic Arena Lighting */}
       <ambientLight intensity={0.44} color={timeFrozen ? '#bfdbfe' : '#efe9dc'} />
       <hemisphereLight args={[overdrive ? '#f0c869' : biome.accentColor, '#0d0c10', 0.55]} />
-      <directionalLight position={[5, 10, 7]} intensity={1.55} color="#ffe8bd" castShadow />
+      <directionalLight
+        position={[5, 10, 7]}
+        intensity={1.55}
+        color="#ffe8bd"
+        castShadow
+        shadow-mapSize-width={512}
+        shadow-mapSize-height={512}
+        shadow-camera-left={-7}
+        shadow-camera-right={7}
+        shadow-camera-top={7}
+        shadow-camera-bottom={-7}
+        shadow-camera-near={1}
+        shadow-camera-far={22}
+      />
       <directionalLight position={[-6, 5, -4]} intensity={0.65} color={bossEnraged ? '#c9444c' : biome.accentColor} />
 
-      <Stars radius={40} depth={25} count={700} factor={2.5} saturation={0.2} fade speed={0.35} />
+      <Stars radius={40} depth={25} count={360} factor={2.5} saturation={0.2} fade speed={0.25} />
       <CameraRig shakeKey={shakeKey} />
 
       {/* Sculpted Stone Arena Pedestal */}
@@ -393,8 +419,6 @@ export function BattleScene({
         enraged={bossEnraged}
       />
 
-      <ContactShadows position={[0, 0.012, 0]} opacity={0.44} scale={12} blur={2.0} far={3.5} />
-
       {projectile && (
         <>
           <ProjectileBolt key={`b-${projectile.id}`} event={projectile} />
@@ -403,4 +427,4 @@ export function BattleScene({
       )}
     </Canvas>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ArrowUpCircle,
   BookOpen,
@@ -68,11 +68,15 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
   const buildingIcon = (id: BuildingId) =>
     id === 'forge' ? Hammer : id === 'library' ? BookOpen : TowerControl;
 
-  const handleSelectBuilding3D = (id: BuildingId) => {
+  const handleSelectBuilding3D = useCallback((id: BuildingId) => {
     setCampOpen(true);
     setHighlighted(id);
     window.setTimeout(() => setHighlighted(null), 1600);
-  };
+  }, []);
+
+  const handleOpenWorldBoss = useCallback(() => {
+    onNavigate('world_boss');
+  }, [onNavigate]);
 
   return (
     <div className="relative h-screen w-full overflow-hidden">
@@ -88,7 +92,7 @@ export function SanctuaryOverlay({ onNavigate, onStartDaily }: SanctuaryOverlayP
           towerLevel={profile.camp_tower_level}
           lang={lang}
           onSelectBuilding={handleSelectBuilding3D}
-          onOpenWorldBoss={() => onNavigate('world_boss')}
+          onOpenWorldBoss={handleOpenWorldBoss}
         />
       </div>
 

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
 import {
   Check,
   CheckCircle2,
@@ -37,6 +38,44 @@ import { HeroModel } from '../three/HeroModel';
 import { PageHeader, SegmentedBar } from './RpgPrimitives';
 
 type SheetTab = 'stats' | 'gear' | 'ascension' | 'codex';
+
+const HeroPortrait3D = memo(function HeroPortrait3D({
+  heroClass,
+  weaponKey,
+  auraKey,
+  overdrive,
+}: {
+  heroClass: HeroClass;
+  weaponKey: string;
+  auraKey: string;
+  overdrive: boolean;
+}) {
+  return (
+    <Canvas
+      dpr={[1, 1.5]}
+      gl={{
+        antialias: true,
+        powerPreference: 'high-performance',
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.08,
+      }}
+      camera={{ position: [0, 1.8, 4.4], fov: 40 }}
+    >
+      <ambientLight intensity={0.6} color="#efe9dc" />
+      <directionalLight position={[4, 6, 4]} intensity={1.5} color="#f6dc9b" />
+      <directionalLight position={[-4, 3, -3]} intensity={0.65} color="#8b6fd6" />
+      <HeroModel
+        heroClass={heroClass}
+        weaponKey={weaponKey}
+        auraKey={auraKey}
+        position={[0, -0.95, 0]}
+        scale={1.12}
+        overdrive={overdrive}
+      />
+      <OrbitControls enablePan={false} enableZoom={false} autoRotate autoRotateSpeed={1.0} />
+    </Canvas>
+  );
+});
 
 export function HeroProfileView() {
   const {
@@ -141,20 +180,12 @@ export function HeroProfileView() {
         {/* Left: Live 3D Character Portrait */}
         <div className="rpg-frame rpg-frame-ornate flex flex-col overflow-hidden lg:col-span-2">
           <div className="relative h-80 w-full bg-gradient-to-b from-[#1e1929] to-[#0d0c10]">
-            <Canvas camera={{ position: [0, 1.8, 4.4], fov: 40 }}>
-              <ambientLight intensity={0.6} color="#efe9dc" />
-              <directionalLight position={[4, 6, 4]} intensity={1.5} color="#f6dc9b" />
-              <directionalLight position={[-4, 3, -3]} intensity={0.65} color="#8b6fd6" />
-              <HeroModel
-                heroClass={profile.hero_class}
-                weaponKey={profile.equipped_weapon}
-                auraKey={profile.equipped_aura}
-                position={[0, -0.95, 0]}
-                scale={1.12}
-                overdrive={profile.ascension_level > 0}
-              />
-              <OrbitControls enablePan={false} enableZoom={false} autoRotate autoRotateSpeed={1.0} />
-            </Canvas>
+            <HeroPortrait3D
+              heroClass={profile.hero_class}
+              weaponKey={profile.equipped_weapon}
+              auraKey={profile.equipped_aura}
+              overdrive={profile.ascension_level > 0}
+            />
             <div className="pointer-events-none absolute inset-x-0 bottom-3 text-center">
               <div className="font-fantasy text-xl font-bold text-[#efe9dc]">
                 {profile.username}

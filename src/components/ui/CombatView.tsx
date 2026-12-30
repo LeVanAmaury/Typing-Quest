@@ -183,6 +183,8 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const [spellCharge, setSpellCharge] = useState(0);
   const [relicCounts, setRelicCounts] = useState<Record<string, number>>(initialRelicCounts);
   const [relicDraft, setRelicDraft] = useState<RelicEffectKey[] | null>(null);
+  const [selectedRelicIdx, setSelectedRelicIdx] = useState(0);
+  const relicDraftOpenedAtRef = useRef(0);
 
   const getRelicStacks = useCallback(
     (key: RelicEffectKey) => relicCountsRef.current[key] ?? 0,
@@ -667,60 +669,109 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     triggerMonsterAnim,
   ]);
 
-  const advanceToNextEncounter = (shieldBonusStacks: number) => {
-    setRelicDraft(null);
-    setRoomWordsCleared(0);
-    setMistakeUsedInRoom(false);
-    setMonsterAnim('idle');
-    bossEnragedRef.current = false;
-    setBossEnraged(false);
-    if (shieldBonusStacks > 0) {
-      heroShieldRef.current += 25 * shieldBonusStacks;
-      setHeroShield(heroShieldRef.current);
-    }
-    if (isEndless) {
-      const nextFloor = currentFloor + 1;
-      const nextInfo = getEndlessFloorEnemy(nextFloor);
-      const nextDef = ENEMIES[nextInfo.enemyId];
-      const nextHp = Math.round(nextDef.baseHp * (1 + (nextFloor - 1) * 0.24));
-      enemyHpRef.current = nextHp;
-      setEnemyHp(nextHp);
-      setCurrentFloor(nextFloor);
-    } else {
-      const nextRoomIdx = roomIndex + 1;
-      const nextEnemyDef = ENEMIES[config.rooms[nextRoomIdx]];
-      const nextHp = Math.round(nextEnemyDef.baseHp * hpMult);
-      enemyHpRef.current = nextHp;
-      setEnemyHp(nextHp);
-      setRoomIndex(nextRoomIdx);
-    }
-    transitioningRef.current = false;
-  };
+  const advanceToNextEncounter = useCallback(
+    (shieldBonusStacks: number) => {
+      setRelicDraft(null);
+      setRoomWordsCleared(0);
+      setMistakeUsedInRoom(false);
+      setMonsterAnim('idle');
+      bossEnragedRef.current = false;
+      setBossEnraged(false);
+      if (shieldBonusStacks > 0) {
+        heroShieldRef.current += 25 * shieldBonusStacks;
+        setHeroShield(heroShieldRef.current);
+      }
+      if (isEndless) {
+        const nextFloor = currentFloor + 1;
+        const nextInfo = getEndlessFloorEnemy(nextFloor);
+        const nextDef = ENEMIES[nextInfo.enemyId];
+        const nextHp = Math.round(nextDef.baseHp * (1 + (nextFloor - 1) * 0.24));
+        enemyHpRef.current = nextHp;
+        setEnemyHp(nextHp);
+        setCurrentFloor(nextFloor);
+      } else {
+        const nextRoomIdx = roomIndex + 1;
+        const nextEnemyDef = ENEMIES[config.rooms[nextRoomIdx]];
+        const nextHp = Math.round(nextEnemyDef.baseHp * hpMult);
+        enemyHpRef.current = nextHp;
+        setEnemyHp(nextHp);
+        setRoomIndex(nextRoomIdx);
+      }
+      transitioningRef.current = false;
+    },
+    [config.rooms, currentFloor, hpMult, isEndless, roomIndex]
+  );
 
-  const pickRelic = (relicId: RelicEffectKey) => {
-    soundEngine.playLevelUp();
-    const isNew = (profile.discovered_relics[relicId] ?? 0) === 0;
-    if (isNew && !newlyDiscoveredRelicsRef.current.includes(relicId)) {
-      newlyDiscoveredRelicsRef.current.push(relicId);
-    }
-    void recordRelicDiscovery(relicId);
-    const nextCounts = {
-      ...relicCountsRef.current,
-      [relicId]: (relicCountsRef.current[relicId] ?? 0) + 1,
-    };
-    relicCountsRef.current = nextCounts;
-    setRelicCounts(nextCounts);
-    advanceToNextEncounter(nextCounts.room_shield ?? 0);
-  };
+  const pickRelic = useCallback(
+    (relicId: RelicEffectKey) => {
+      soundEngine.playLevelUp();
+      const isNew = (profile.discovered_relics[relicId] ?? 0) === 0;
+      if (isNew && !newlyDiscoveredRelicsRef.current.includes(relicId)) {
+        newlyDiscoveredRelicsRef.current.push(relicId);
+      }
+      void recordRelicDiscovery(relicId);
+      const nextCounts = {
+        ...relicCountsRef.current,
+        [relicId]: (relicCountsRef.current[relicId] ?? 0) + 1,
+      };
+      relicCountsRef.current = nextCounts;
+      setRelicCounts(nextCounts);
+      advanceToNextEncounter(nextCounts.room_shield ?? 0);
+    },
+    [advanceToNextEncounter, profile.discovered_relics, recordRelicDiscovery]
+  );
 
-  const restAtCampfire = () => {
+  const restAtCampfire = useCallback(() => {
     soundEngine.playHeal();
     const heal = Math.round(maxHp * 0.4);
     heroHpRef.current = Math.min(maxHp, heroHpRef.current + heal);
     setHeroHp(heroHpRef.current);
     spawnFloater(`+${heal} PV`, '#5bc496', 'hero');
     advanceToNextEncounter(relicCountsRef.current.room_shield ?? 0);
-  };
+  }, [advanceToNextEncounter, maxHp, spawnFloater]);
+
+  useEffect(() => {
+    if (relicDraft) {
+      setSelectedRelicIdx(0);
+      relicDraftOpenedAtRef.current = Date.now();
+    }
+  }, [relicDraft]);
+
+  useEffect(() => {
+    if (!relicDraft || summary) return;
+    const onRelicKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setSelectedRelicIdx((idx) => (idx < 3 ? (idx + 2) % 3 : idx === 3 ? 4 : 3));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setSelectedRelicIdx((idx) => (idx < 3 ? (idx + 1) % 3 : idx === 3 ? 4 : 3));
+      } else if (e.key === 'ArrowDown' && isEndless) {
+        e.preventDefault();
+        setSelectedRelicIdx((idx) => (idx < 3 ? (idx === 2 ? 4 : 3) : idx));
+      } else if (e.key === 'ArrowUp' && isEndless) {
+        e.preventDefault();
+        setSelectedRelicIdx((idx) => (idx >= 3 ? (idx === 4 ? 2 : 0) : idx));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (Date.now() - relicDraftOpenedAtRef.current < 220) return;
+        if (selectedRelicIdx < 3) {
+          const rk = relicDraft[selectedRelicIdx];
+          if (rk) pickRelic(rk);
+        } else if (selectedRelicIdx === 3 && isEndless) {
+          restAtCampfire();
+        } else if (selectedRelicIdx === 4 && isEndless) {
+          void finishRun(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onRelicKeyDown);
+    return () => window.removeEventListener('keydown', onRelicKeyDown);
+  }, [finishRun, isEndless, pickRelic, relicDraft, restAtCampfire, selectedRelicIdx, summary]);
 
   useEffect(() => {
     enemyHpRef.current = enemyMaxHp;
@@ -1355,15 +1406,20 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             </h2>
             <div className="rpg-divider mx-auto my-4 w-48" />
             <div className="grid gap-3 sm:grid-cols-3">
-              {relicDraft.map((rk) => {
+              {relicDraft.map((rk, idx) => {
                 const r = RELICS[rk];
                 const curStacks = relicCounts[rk] ?? 0;
                 const isNewRelic = (profile.discovered_relics[rk] ?? 0) === 0;
+                const isSelected = selectedRelicIdx === idx;
                 return (
                   <button
                     key={rk}
                     onClick={() => pickRelic(rk)}
-                    className={`rpg-card rpg-card-interactive relative flex flex-col items-center gap-2.5 border p-4 text-center ${rarityBorder(r.rarity)}`}
+                    onMouseEnter={() => setSelectedRelicIdx(idx)}
+                    aria-selected={isSelected}
+                    className={`rpg-card rpg-card-interactive relative flex flex-col items-center gap-2.5 border p-4 text-center transition ${
+                      isSelected ? 'rpg-card-selected' : rarityBorder(r.rarity)
+                    }`}
                   >
                     {isNewRelic && (
                       <span className="absolute top-2 right-2 rounded-[3px] border border-[#f0c869]/60 bg-[#d9a441] px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-[#141008] uppercase">
@@ -1400,14 +1456,22 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-[#d9a441]/20 pt-4">
                 <button
                   onClick={restAtCampfire}
-                  className="rpg-btn-ghost inline-flex items-center gap-1.5 border-[#3fa37a]/45 px-4 py-2 text-xs font-bold text-[#79d4ac]"
+                  onMouseEnter={() => setSelectedRelicIdx(3)}
+                  aria-selected={selectedRelicIdx === 3}
+                  className={`rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#79d4ac] ${
+                    selectedRelicIdx === 3 ? 'rpg-btn-selected' : 'border-[#3fa37a]/45'
+                  }`}
                 >
                   <Heart className="h-3.5 w-3.5" />
                   {lang === 'fr' ? 'Repos au Feu (+40% PV)' : 'Campfire Rest (+40% HP)'}
                 </button>
                 <button
                   onClick={() => void finishRun(true)}
-                  className="rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#f0c869]"
+                  onMouseEnter={() => setSelectedRelicIdx(4)}
+                  aria-selected={selectedRelicIdx === 4}
+                  className={`rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#f0c869] ${
+                    selectedRelicIdx === 4 ? 'rpg-btn-selected' : ''
+                  }`}
                 >
                   <Trophy className="h-3.5 w-3.5" />
                   {lang === 'fr'
@@ -1416,6 +1480,16 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 </button>
               </div>
             )}
+
+            <div className="mt-4 text-[10px] font-medium tracking-[0.14em] text-[#9d95a8] uppercase">
+              {lang === 'fr'
+                ? isEndless
+                  ? '← → Naviguer · Entrée Valider · ↑ ↓ Feu / Encaisser'
+                  : '← → Naviguer · Entrée Valider'
+                : isEndless
+                ? '← → Navigate · Enter Confirm · ↑ ↓ Rest / Cash Out'
+                : '← → Navigate · Enter Confirm'}
+            </div>
           </div>
         </div>
       )}

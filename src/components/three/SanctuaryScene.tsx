@@ -1,7 +1,9 @@
-import { useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, Stars } from '@react-three/drei';
 import * as THREE from 'three';
+
+const _dummy = new THREE.Object3D();
 import { BIOMES } from '../../data/gameData';
 import type { BiomeId, BuildingId, HeroClass, Lang } from '../../types/game';
 import { HeroModel } from './HeroModel';
@@ -132,6 +134,7 @@ function GuildBanner({ position, rotationY = 0 }: { position: [number, number, n
 }
 
 function SteppingStones({ accent }: { accent: string }) {
+  const stonesRef = useRef<THREE.InstancedMesh>(null);
   const paths: [number, number, number][] = useMemo(
     () => [
       // To Forge
@@ -152,14 +155,27 @@ function SteppingStones({ accent }: { accent: string }) {
     ],
     []
   );
+
+  useEffect(() => {
+    const mesh = stonesRef.current;
+    if (!mesh) return;
+    paths.forEach((pos, i) => {
+      const s = 1 + (i % 2) * 0.16;
+      _dummy.position.set(pos[0], pos[1], pos[2]);
+      _dummy.rotation.set(0, i * 0.6, 0);
+      _dummy.scale.set(s, 1, s);
+      _dummy.updateMatrix();
+      mesh.setMatrixAt(i, _dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [paths]);
+
   return (
     <group>
-      {paths.map((pos, i) => (
-        <mesh key={i} position={pos} rotation={[0, i * 0.6, 0]} receiveShadow>
-          <cylinderGeometry args={[0.32 + (i % 2) * 0.06, 0.36, 0.07, 6]} />
-          <meshStandardMaterial color="#423d4d" roughness={0.92} flatShading />
-        </mesh>
-      ))}
+      <instancedMesh ref={stonesRef} args={[undefined, undefined, paths.length]} receiveShadow>
+        <cylinderGeometry args={[0.32, 0.36, 0.07, 6]} />
+        <meshStandardMaterial color="#423d4d" roughness={0.92} flatShading />
+      </instancedMesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <ringGeometry args={[1.25, 1.38, 8]} />
         <meshBasicMaterial color={accent} transparent opacity={0.42} side={THREE.DoubleSide} />
@@ -238,7 +254,7 @@ function Campfire() {
 }
 
 function Fireflies({ color }: { color: string }) {
-  const groupRef = useRef<THREE.Group>(null);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
   const flies = useMemo(
     () =>
       Array.from({ length: 24 }, (_, i) => ({
@@ -251,27 +267,29 @@ function Fireflies({ color }: { color: string }) {
   );
 
   useFrame((state) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
     const t = state.clock.elapsedTime;
-    if (!groupRef.current) return;
-    groupRef.current.children.forEach((child, i) => {
+    for (let i = 0; i < flies.length; i++) {
       const f = flies[i];
-      child.position.set(
+      _dummy.position.set(
         Math.cos(f.angle + t * f.speed * 0.22) * f.radius,
         f.height + Math.sin(t * 1.8 + i) * 0.3,
         Math.sin(f.angle + t * f.speed * 0.22) * f.radius
       );
-    });
+      _dummy.rotation.set(0, 0, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      mesh.setMatrixAt(i, _dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
-    <group ref={groupRef}>
-      {flies.map((_, i) => (
-        <mesh key={i}>
-          <octahedronGeometry args={[0.055, 0]} />
-          <meshBasicMaterial color={color} />
-        </mesh>
-      ))}
-    </group>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, flies.length]} frustumCulled={false}>
+      <octahedronGeometry args={[0.055, 0]} />
+      <meshBasicMaterial color={color} />
+    </instancedMesh>
   );
 }
 
@@ -356,7 +374,6 @@ function ForgeBuilding({ level, onClick }: { level: number; onClick?: () => void
         <boxGeometry args={[0.52, 0.34, 0.32]} />
         <meshStandardMaterial color="#1a171f" metalness={0.8} roughness={0.28} flatShading />
       </mesh>
-      <pointLight position={[-0.2, 0.9, 0.6]} color="#f5a642" intensity={1.4 + level * 0.25} distance={5.5} />
     </group>
   );
 }
@@ -401,7 +418,6 @@ function LibraryBuilding({ level, onClick }: { level: number; onClick?: () => vo
           flatShading
         />
       </mesh>
-      <pointLight position={[0, 2.1, 0]} color="#a78bfa" intensity={1.3 + level * 0.25} distance={5.5} />
     </group>
   );
 }
@@ -448,12 +464,11 @@ function TowerBuilding({ level, onClick }: { level: number; onClick?: () => void
           flatShading
         />
       </mesh>
-      <pointLight position={[0, height + 0.9, 0]} color="#f0c869" intensity={1.7 + level * 0.25} distance={7} />
     </group>
   );
 }
 
-export function SanctuaryScene({
+export const SanctuaryScene = memo(function SanctuaryScene({
   heroClass,
   weaponKey,
   auraKey,
@@ -481,8 +496,10 @@ export function SanctuaryScene({
   return (
     <Canvas
       shadows
+      dpr={[1, 1.5]}
       gl={{
         antialias: true,
+        powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.08,
       }}
@@ -500,12 +517,18 @@ export function SanctuaryScene({
         intensity={1.5}
         color="#ffe8bd"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={512}
+        shadow-mapSize-height={512}
+        shadow-camera-left={-8}
+        shadow-camera-right={8}
+        shadow-camera-top={8}
+        shadow-camera-bottom={-8}
+        shadow-camera-near={1}
+        shadow-camera-far={26}
       />
       <directionalLight position={[-7, 6, -6]} intensity={0.65} color={biome.accentColor} />
 
-      <Stars radius={48} depth={30} count={850} factor={2.8} saturation={0.2} fade speed={0.4} />
+      <Stars radius={48} depth={30} count={420} factor={2.8} saturation={0.2} fade speed={0.25} />
 
       {/* Sculpted Floating Island Diorama */}
       <group position={[0, -0.35, 0]}>
@@ -559,7 +582,7 @@ export function SanctuaryScene({
         <RimBoulder position={[-3.9, 0.08, 3.6]} scale={0.65} />
         <RimBoulder position={[3.8, 0.08, 3.4]} scale={0.7} />
 
-        <ContactShadows position={[0, 0.015, 0]} opacity={0.42} scale={14} blur={2.2} far={4} />
+        <ContactShadows position={[0, 0.015, 0]} frames={1} resolution={256} opacity={0.42} scale={14} blur={2.2} far={4} />
         <Fireflies color="#f0c869" />
       </group>
 
@@ -576,4 +599,4 @@ export function SanctuaryScene({
       />
     </Canvas>
   );
-}
+});

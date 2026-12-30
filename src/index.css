@@ -37,21 +37,18 @@
   }
 }
 
-/* Subtle warm parchment-stone grain overlay */
+/* Subtle warm obsidian atmospheric gradient (no expensive SVG noise filter) */
 .grimoire-bg {
   background-color: var(--bg-obsidian);
   background-image:
     radial-gradient(ellipse 80% 50% at 50% -10%, rgba(217, 164, 65, 0.08), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 85% 95%, rgba(139, 111, 214, 0.06), transparent 60%),
-    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+    radial-gradient(ellipse 60% 45% at 85% 95%, rgba(139, 111, 214, 0.06), transparent 60%);
 }
 
 @layer components {
-/* Primary framed RPG panel (replaces generic SaaS glass-panel) */
+/* Primary framed RPG panel (opaque-tinted for fast compositing over WebGL) */
 .rpg-frame {
-  background: linear-gradient(180deg, rgba(24, 21, 31, 0.94) 0%, rgba(17, 15, 22, 0.96) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: linear-gradient(180deg, rgba(22, 19, 29, 0.96) 0%, rgba(14, 12, 19, 0.98) 100%);
   border: 1px solid rgba(217, 164, 65, 0.24);
   border-radius: 6px;
   box-shadow:
@@ -105,11 +102,19 @@
     0 10px 26px rgba(0, 0, 0, 0.45);
 }
 
+.rpg-card-selected {
+  border-color: #f0c869;
+  background: linear-gradient(180deg, rgba(54, 42, 23, 0.96) 0%, rgba(36, 28, 17, 0.98) 100%);
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 1px #f0c869,
+    0 0 24px rgba(240, 200, 105, 0.34),
+    inset 0 1px 0 rgba(240, 200, 105, 0.28);
+}
+
 /* Legacy aliases kept lightweight during migration */
 .glass-panel {
-  background: linear-gradient(180deg, rgba(24, 21, 31, 0.94) 0%, rgba(17, 15, 22, 0.96) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: linear-gradient(180deg, rgba(22, 19, 29, 0.96) 0%, rgba(14, 12, 19, 0.98) 100%);
   border: 1px solid rgba(217, 164, 65, 0.24);
   border-radius: 6px;
   box-shadow:
@@ -198,6 +203,16 @@
 .rpg-btn-ghost:disabled {
   opacity: 0.38;
   cursor: not-allowed;
+}
+
+.rpg-btn-ghost.rpg-btn-selected,
+.rpg-btn-selected {
+  border-color: #f0c869;
+  background: rgba(54, 42, 23, 0.96);
+  color: #f6dc9b;
+  box-shadow:
+    0 0 0 1px #f0c869,
+    0 0 18px rgba(240, 200, 105, 0.28);
 }
 
 /* Ornamental horizontal brass rule with center diamond */
