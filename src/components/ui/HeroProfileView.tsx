@@ -28,7 +28,9 @@ import {
   getAscensionLevelRequirement,
   getCompletedRelicSets,
   getDiscoveredRelicCount,
+  getOwnedCosmeticCount,
   getShopItem,
+  getTotalCosmeticCount,
   getWeaponUpgradeCost,
   getXpForNextLevel,
 } from '../../data/gameData';
@@ -110,6 +112,8 @@ export function HeroProfileView() {
   const discoveredCount = getDiscoveredRelicCount(profile.discovered_relics ?? {});
   const completedSets = getCompletedRelicSets(profile.discovered_relics ?? {});
   const bestiaryDiscoveredCount = ALL_ENEMY_IDS.filter((eid) => getEnemyKills(eid) > 0).length;
+  const ownedCosmeticsTotal = getOwnedCosmeticCount(inventory);
+  const totalCosmetics = getTotalCosmeticCount();
 
   const stats: {
     key: 'precision' | 'speed' | 'endurance' | 'focus';
@@ -387,13 +391,46 @@ export function HeroProfileView() {
           {/* TAB 2: Equipment & Cosmetics */}
           {sheetTab === 'gear' && (
             <div className="space-y-4">
+              {/* Cosmetic Collection Progress Banner */}
+              <div className="rpg-card space-y-2 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5 font-fantasy font-bold text-[#efe9dc]">
+                    <Gift className="h-3.5 w-3.5 text-[#f0c869]" />
+                    {lang === 'fr' ? 'Collection Cosmétique' : 'Cosmetic Collection'}
+                  </span>
+                  <span className="font-mono-game text-xs font-bold text-[#f0c869]">
+                    {ownedCosmeticsTotal} / {totalCosmetics}
+                  </span>
+                </div>
+                <SegmentedBar
+                  value={ownedCosmeticsTotal}
+                  max={totalCosmetics}
+                  fillClass="bg-gradient-to-r from-[#c68e2d] to-[#f0c869]"
+                  heightClass="h-1.5"
+                />
+                <p className="text-[11px] leading-snug text-[#9d95a8]">
+                  {lang === 'fr'
+                    ? 'Les auras, thèmes et titres s’obtiennent uniquement en butin (Expéditions, Boss, Tour, Raids Co-op, Duels) ou par Succès.'
+                    : 'Auras, themes, and titles can only be earned as drops (Expeditions, Bosses, Spire, Co-op Raids, Duels) or via Achievements.'}
+                </p>
+              </div>
+
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
                     ['weapon', lang === 'fr' ? 'Armes' : 'Weapons'],
-                    ['aura', 'Auras'],
-                    ['theme', lang === 'fr' ? 'Thèmes' : 'Themes'],
-                    ['title', lang === 'fr' ? 'Titres' : 'Titles'],
+                    [
+                      'aura',
+                      `Auras (${getOwnedCosmeticCount(inventory, 'aura')}/${getTotalCosmeticCount('aura')})`,
+                    ],
+                    [
+                      'theme',
+                      `${lang === 'fr' ? 'Thèmes' : 'Themes'} (${getOwnedCosmeticCount(inventory, 'theme')}/${getTotalCosmeticCount('theme')})`,
+                    ],
+                    [
+                      'title',
+                      `${lang === 'fr' ? 'Titres' : 'Titles'} (${getOwnedCosmeticCount(inventory, 'title')}/${getTotalCosmeticCount('title')})`,
+                    ],
                   ] as [ItemCategory, string][]
                 ).map(([k, label]) => (
                   <button
@@ -414,6 +451,7 @@ export function HeroProfileView() {
                 {filteredItems.map((item) => {
                   const owned = Boolean(item.free || inventory.includes(item.key));
                   const equipped = isItemEquipped(item.key, item.value, item.category);
+                  const isLockedDropOnly = Boolean(item.dropOnly && !owned);
                   const canAfford =
                     profile.gold >= item.costGold && profile.ink_shards >= item.costInk;
 
@@ -421,62 +459,102 @@ export function HeroProfileView() {
                     <div
                       key={item.key}
                       className={`rpg-card flex flex-col justify-between p-3.5 ${
-                        equipped ? 'border-[#d9a441] bg-[#2a2319]/65' : ''
+                        equipped
+                          ? 'border-[#d9a441] bg-[#2a2319]/65'
+                          : isLockedDropOnly
+                          ? 'border-[#ebe2d0]/8 bg-[#100e14]/85 opacity-85'
+                          : ''
                       }`}
                     >
                       <div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold" style={{ color: item.color }}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="flex items-center gap-1.5 text-sm font-bold"
+                            style={{ color: isLockedDropOnly ? '#b4acbe' : item.color }}
+                          >
+                            {isLockedDropOnly && <Lock className="h-3.5 w-3.5 shrink-0 text-[#9d95a8]" />}
                             {item.name[lang]}
                           </span>
-                          <span className="text-[9px] font-bold tracking-wider text-[#9d95a8] uppercase">
+                          <span className="shrink-0 text-[9px] font-bold tracking-wider text-[#9d95a8] uppercase">
                             {item.rarity}
                           </span>
                         </div>
                         <p className="mt-1 text-[11px] text-[#9d95a8]">{item.desc[lang]}</p>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between border-t border-[#ebe2d0]/8 pt-2.5">
-                        {!owned ? (
-                          <div className="flex items-center gap-2 font-mono-game text-[11px] font-bold">
-                            <span className="flex items-center gap-0.5 text-[#f0c869]">
-                              <Coins className="h-3 w-3" /> {item.costGold}
+                      {isLockedDropOnly ? (
+                        <div className="mt-3 space-y-1.5 border-t border-[#ebe2d0]/8 pt-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                                item.achievementOnly
+                                  ? 'border-[#b197fc]/40 bg-[#b197fc]/10 text-[#b197fc]'
+                                  : 'border-[#d9a441]/35 bg-[#d9a441]/10 text-[#f0c869]'
+                              }`}
+                            >
+                              {item.achievementOnly
+                                ? lang === 'fr'
+                                  ? 'Succès exclusif'
+                                  : 'Achievement only'
+                                : lang === 'fr'
+                                ? 'Butin uniquement'
+                                : 'Drop only'}
                             </span>
-                            <span className="flex items-center gap-0.5 text-[#b197fc]">
-                              <Sparkles className="h-3 w-3" /> {item.costInk}
-                            </span>
+                            <Lock className="h-3 w-3 text-[#6d6678]" />
                           </div>
-                        ) : (
-                          <span className="text-[11px] font-semibold text-[#5bc496]">
-                            {lang === 'fr' ? 'Possédé' : 'Owned'}
-                          </span>
-                        )}
-
-                        <button
-                          onClick={() => void buyOrEquipItem(item.key)}
-                          disabled={!owned && !canAfford}
-                          className={
-                            equipped
-                              ? 'inline-flex items-center gap-1 rounded-[4px] border border-[#3fa37a]/45 bg-[#3fa37a]/15 px-3 py-1 text-[11px] font-bold text-[#79d4ac]'
-                              : owned
-                              ? 'rpg-btn-ghost px-3 py-1 text-[11px] font-bold'
-                              : 'rpg-btn-gold px-3 py-1 text-[11px] font-bold'
-                          }
-                        >
-                          {equipped ? (
-                            <>
-                              <Check className="h-3 w-3" />
-                              {lang === 'fr' ? 'Équipé' : 'Equipped'}
-                            </>
-                          ) : owned ? (
-                            lang === 'fr' ? 'Équiper' : 'Equip'
-                          ) : lang === 'fr' ? (
-                            'Acheter'
-                          ) : (
-                            'Buy'
+                          {item.dropSource && (
+                            <div className="flex items-start gap-1.5 text-[10px] leading-snug text-[#b4acbe]">
+                              <Gift className="mt-0.5 h-3 w-3 shrink-0 text-[#d9a441]" />
+                              <span>
+                                {lang === 'fr' ? 'Source : ' : 'Source: '}
+                                {item.dropSource[lang]}
+                              </span>
+                            </div>
                           )}
-                        </button>
-                      </div>
+                        </div>
+                      ) : (
+                        <div className="mt-3 flex items-center justify-between border-t border-[#ebe2d0]/8 pt-2.5">
+                          {!owned ? (
+                            <div className="flex items-center gap-2 font-mono-game text-[11px] font-bold">
+                              <span className="flex items-center gap-0.5 text-[#f0c869]">
+                                <Coins className="h-3 w-3" /> {item.costGold}
+                              </span>
+                              <span className="flex items-center gap-0.5 text-[#b197fc]">
+                                <Sparkles className="h-3 w-3" /> {item.costInk}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-semibold text-[#5bc496]">
+                              {lang === 'fr' ? 'Débloqué' : 'Unlocked'}
+                            </span>
+                          )}
+
+                          <button
+                            onClick={() => void buyOrEquipItem(item.key)}
+                            disabled={!owned && !canAfford}
+                            className={
+                              equipped
+                                ? 'inline-flex items-center gap-1 rounded-[4px] border border-[#3fa37a]/45 bg-[#3fa37a]/15 px-3 py-1 text-[11px] font-bold text-[#79d4ac]'
+                                : owned
+                                ? 'rpg-btn-ghost px-3 py-1 text-[11px] font-bold'
+                                : 'rpg-btn-gold px-3 py-1 text-[11px] font-bold'
+                            }
+                          >
+                            {equipped ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                {lang === 'fr' ? 'Équipé' : 'Equipped'}
+                              </>
+                            ) : owned ? (
+                              lang === 'fr' ? 'Équiper' : 'Equip'
+                            ) : lang === 'fr' ? (
+                              'Acheter'
+                            ) : (
+                              'Buy'
+                            )}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

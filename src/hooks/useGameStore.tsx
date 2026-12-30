@@ -11,9 +11,12 @@ import type { User } from '@supabase/supabase-js';
 import {
   ACHIEVEMENTS,
   ALL_ENEMY_IDS,
+  BIOME_SIGNATURE_DROPS,
+  BOSS_SIGNATURE_DROPS,
   BUILDINGS,
   COOP_DIFFICULTIES,
   DAILY_CHECKIN_REWARDS,
+  DROP_POOL_COSMETICS,
   RELIC_KEYS,
   RELICS,
   SHOP_ITEMS,
@@ -24,6 +27,7 @@ import {
   getCompletedRelicSets,
   getDailyQuests,
   getDiscoveredRelicCount,
+  getOwnedCosmeticCount,
   getShopItem,
   getWeaponUpgradeCost,
   getWeeklyWorldBoss,
@@ -65,6 +69,25 @@ const GUEST_PVP_MATCHES_KEY = 'tq3d_pvp_matches_v1';
 const GUEST_COOP_RAIDS_KEY = 'tq3d_coop_raids_v1';
 
 const FREE_ITEM_KEYS = SHOP_ITEMS.filter((i) => i.free).map((i) => i.key);
+
+function rollCosmeticDrop(
+  ownedInventory: string[],
+  preferredKeys: string[],
+  chance: number,
+  allowFallbackPool = true
+): string | null {
+  if (Math.random() >= chance) return null;
+  const unownedPreferred = Array.from(new Set(preferredKeys)).filter(
+    (k) => !ownedInventory.includes(k) && Boolean(getShopItem(k))
+  );
+  if (unownedPreferred.length > 0) {
+    return unownedPreferred[Math.floor(Math.random() * unownedPreferred.length)];
+  }
+  if (!allowFallbackPool) return null;
+  const fallbackPool = DROP_POOL_COSMETICS.filter((i) => !ownedInventory.includes(i.key));
+  if (fallbackPool.length === 0) return null;
+  return fallbackPool[Math.floor(Math.random() * fallbackPool.length)].key;
+}
 
 function createDefaultProfile(
   id: string,
@@ -956,6 +979,21 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     return true;
   }, [persistProfilePatch, profile, showToast]);
 
+  const addInventoryItem = useCallback(
+    async (itemKey: string) => {
+      if (inventory.includes(itemKey)) return false;
+      const next = Array.from(new Set([...inventory, itemKey]));
+      setInventory(next);
+      if (user && supabase) {
+        await supabase.from('user_inventory').insert({ user_id: user.id, item_key: itemKey });
+      } else {
+        writeLocal(GUEST_INVENTORY_KEY, next);
+      }
+      return true;
+    },
+    [inventory, user]
+  );
+
   const performAscension = useCallback(async () => {
     const reqLevel = getAscensionLevelRequirement(profile.ascension_level);
     if (profile.level < reqLevel) {
@@ -979,28 +1017,16 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       stat_endurance: 0,
       stat_focus: Math.min(4, nextAsc),
     });
+    if (!inventory.includes('title_ascended')) {
+      await addInventoryItem('title_ascended');
+    }
     showToast(
       profile.preferred_lang === 'fr'
-        ? `✨ Ascension ★${nextAsc} ! +${nextAsc * 20}% DMG & +${nextAsc * 25}% XP permanents !`
-        : `✨ Ascension ★${nextAsc}! +${nextAsc * 20}% DMG & +${nextAsc * 25}% XP permanent!`
+        ? `Ascension ★${nextAsc} ! +${nextAsc * 20}% DMG & +${nextAsc * 25}% XP permanents !`
+        : `Ascension ★${nextAsc}! +${nextAsc * 20}% DMG & +${nextAsc * 25}% XP permanent!`
     );
     return true;
-  }, [persistProfilePatch, profile, showToast]);
-
-  const addInventoryItem = useCallback(
-    async (itemKey: string) => {
-      if (inventory.includes(itemKey)) return false;
-      const next = Array.from(new Set([...inventory, itemKey]));
-      setInventory(next);
-      if (user && supabase) {
-        await supabase.from('user_inventory').insert({ user_id: user.id, item_key: itemKey });
-      } else {
-        writeLocal(GUEST_INVENTORY_KEY, next);
-      }
-      return true;
-    },
-    [inventory, user]
-  );
+  }, [addInventoryItem, inventory, persistProfilePatch, profile, showToast]);
 
   const recordRelicDiscovery = useCallback(
     async (relicId: RelicEffectKey): Promise<boolean> => {
@@ -1116,6 +1142,15 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
 
       const isOwned = item.free || inventory.includes(itemKey);
       if (!isOwned) {
+        if (item.dropOnly) {
+          soundEngine.playError();
+          showToast(
+            profile.preferred_lang === 'fr'
+              ? 'Cosmétique de butin uniquement — obtenez-le en expédition, boss ou succès !'
+              : 'Drop-only cosmetic — earn it from expeditions, bosses, or achievements!'
+          );
+          return;
+        }
         if (profile.gold < item.costGold || profile.ink_shards < item.costInk) {
           soundEngine.playError();
           showToast(
@@ -1249,15 +1284,53 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         lootItemKey = null;
       }
 
-      if (!lootItemKey && payload.victory && payload.mode !== 'training' && Math.random() < 0.25) {
-        const unowned = SHOP_ITEMS.filter(
-          (i) => !i.free && !inventory.includes(i.key) && i.costGold <= 350
-        );
-        if (unowned.length > 0) {
-          const picked = unowned[Math.floor(Math.random() * unowned.length)];
-          await addInventoryItem(picked.key);
-          nextInv = Array.from(new Set([...inventory, picked.key]));
-          lootItemKey = picked.key;
+      if (
+        !lootItemKey &&
+        payload.mode !== 'training' &&
+        (payload.victory || (payload.mode === 'endless' && (payload.highestFloor ?? 0) >= 3))
+      ) {
+        let pickedKey: string | null = null;
+        if (payload.mode === 'dungeon') {
+          const tier = payload.masteryTier ?? 1;
+          const biomeId = payload.biomeOrTarget as BiomeId;
+          const chance = Math.min(0.9, 0.5 + (tier - 1) * 0.1);
+          const preferred = [
+            ...(BIOME_SIGNATURE_DROPS[biomeId] ?? []),
+            ...(tier >= 3 ? ['aura_stellar', 'aura_lightning'] : []),
+          ];
+          pickedKey = rollCosmeticDrop(nextInv, preferred, chance);
+        } else if (payload.mode === 'boss') {
+          const tier = payload.masteryTier ?? 1;
+          const bossId = payload.bossId as EnemyId | undefined;
+          const chance = Math.min(0.95, 0.55 + (tier - 1) * 0.1);
+          const preferred = [
+            ...(bossId ? BOSS_SIGNATURE_DROPS[bossId] ?? [] : []),
+            ...(tier >= 3 ? ['aura_stellar'] : []),
+            ...(tier >= 5 ? ['title_ascended'] : []),
+          ];
+          pickedKey = rollCosmeticDrop(nextInv, preferred, chance);
+        } else if (payload.mode === 'daily') {
+          const preferred = [
+            ...(payload.wpm >= 55 ? ['title_fast'] : []),
+            'aura_flame',
+            'aura_emerald',
+          ];
+          pickedKey = rollCosmeticDrop(nextInv, preferred, 0.5);
+        } else if (payload.mode === 'endless') {
+          const floor = payload.highestFloor ?? 0;
+          const chance = Math.min(0.85, 0.3 + floor * 0.04);
+          const preferred = [
+            ...(floor >= 15 ? ['title_spire_lord'] : []),
+            'aura_stellar',
+            'aura_emerald',
+          ];
+          pickedKey = rollCosmeticDrop(nextInv, preferred, chance);
+        }
+
+        if (pickedKey) {
+          await addInventoryItem(pickedKey);
+          nextInv = Array.from(new Set([...nextInv, pickedKey]));
+          lootItemKey = pickedKey;
         }
       }
 
@@ -1519,6 +1592,14 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           return ALL_ENEMY_IDS.filter((eid) => (profile.enemy_kills[eid] ?? 0) > 0).length;
         case 'ach_collector_gear_10':
           return inventory.filter((k) => !FREE_ITEM_KEYS.includes(k)).length;
+        case 'ach_themes_all':
+          return getOwnedCosmeticCount(inventory, 'theme');
+        case 'ach_auras_all':
+          return getOwnedCosmeticCount(inventory, 'aura');
+        case 'ach_titles_6':
+          return getOwnedCosmeticCount(inventory, 'title');
+        case 'ach_cosmetics_all':
+          return getOwnedCosmeticCount(inventory);
         default:
           return 0;
       }
@@ -1621,6 +1702,22 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         leveledUp = true;
       }
 
+      let lootItemKey: string | null = null;
+      let nextInv = inventory;
+      if (payload.victory && !payload.isBot) {
+        const preferred = [
+          ...(safeMyWpm >= 55 ? ['title_fast'] : []),
+          'aura_lightning',
+          ...(BIOME_SIGNATURE_DROPS[payload.biome] ?? []),
+        ];
+        const dropped = rollCosmeticDrop(nextInv, preferred, 0.45);
+        if (dropped) {
+          await addInventoryItem(dropped);
+          nextInv = Array.from(new Set([...nextInv, dropped]));
+          lootItemKey = dropped;
+        }
+      }
+
       const patch: Partial<Profile> = {
         xp: nextXp,
         level: nextLevel,
@@ -1630,6 +1727,9 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         best_wpm: Math.max(profile.best_wpm, safeMyWpm),
         total_words_typed: profile.total_words_typed + payload.myWordsTyped,
       };
+      if (lootItemKey) {
+        patch.collection_score = calcCollectionScore({ inv: nextInv });
+      }
       if (!payload.isBot) {
         patch.pvp_rating = newRating;
         patch.pvp_wins = profile.pvp_wins + (payload.victory ? 1 : 0);
@@ -1703,9 +1803,10 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         leveledUp,
         newLevel: nextLevel,
         durationSec: safeDuration,
+        lootItemKey,
       };
     },
-    [persistProfilePatch, profile, refreshPvpMatches, user]
+    [addInventoryItem, calcCollectionScore, inventory, persistProfilePatch, profile, refreshPvpMatches, user]
   );
 
   const recordCoopResult = useCallback(
@@ -1739,8 +1840,26 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         leveledUp = true;
       }
 
+      let lootItemKey: string | null = null;
+      let nextInv = inventory;
+      if (payload.victory) {
+        const dropChance =
+          payload.difficulty === 'mythic' ? 0.95 : payload.difficulty === 'heroic' ? 0.75 : 0.55;
+        const preferred = [
+          ...(BOSS_SIGNATURE_DROPS[payload.bossId] ?? []),
+          'aura_lightning',
+          ...(payload.difficulty !== 'normal' ? ['aura_stellar', 'theme_citadel'] : []),
+        ];
+        const dropped = rollCosmeticDrop(nextInv, preferred, dropChance);
+        if (dropped) {
+          await addInventoryItem(dropped);
+          nextInv = Array.from(new Set([...nextInv, dropped]));
+          lootItemKey = dropped;
+        }
+      }
+
       const safeWpm = Math.max(0, Math.min(240, Math.round(payload.myWpm)));
-      await persistProfilePatch({
+      const coopPatch: Partial<Profile> = {
         xp: nextXp,
         level: nextLevel,
         skill_points: nextPoints,
@@ -1748,7 +1867,11 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         ink_shards: profile.ink_shards + inkEarned,
         best_wpm: Math.max(profile.best_wpm, safeWpm),
         total_words_typed: profile.total_words_typed + payload.myWordsTyped,
-      });
+      };
+      if (lootItemKey) {
+        coopPatch.collection_score = calcCollectionScore({ inv: nextInv });
+      }
+      await persistProfilePatch(coopPatch);
 
       const rec: CoopRaidRecord = {
         room_code: payload.roomCode,
@@ -1810,9 +1933,10 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         inkEarned,
         leveledUp,
         newLevel: nextLevel,
+        lootItemKey,
       };
     },
-    [persistProfilePatch, profile, refreshCoopRaids, user]
+    [addInventoryItem, calcCollectionScore, inventory, persistProfilePatch, profile, refreshCoopRaids, user]
   );
 
   const recordWorldBossHit = useCallback(

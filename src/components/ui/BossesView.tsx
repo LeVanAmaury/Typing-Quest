@@ -1,6 +1,13 @@
 import { useState } from 'react';
-import { Coins, Heart, Play, Sparkles, Star } from 'lucide-react';
-import { BIOMES, BOSS_LIST, ENEMIES, MASTERY_TIERS } from '../../data/gameData';
+import { Check, Coins, Gift, Heart, Play, Sparkles, Star } from 'lucide-react';
+import {
+  BIOMES,
+  BOSS_LIST,
+  BOSS_SIGNATURE_DROPS,
+  ENEMIES,
+  MASTERY_TIERS,
+  getShopItem,
+} from '../../data/gameData';
 import { getWordDifficultyLabel, type WordDifficultyLevel } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import type { EnemyId } from '../../types/game';
@@ -12,7 +19,7 @@ interface BossesViewProps {
 }
 
 export function BossesView({ onStartBoss, embedded }: BossesViewProps) {
-  const { profile, getMasteryCleared, getEnemyKills } = useGameStore();
+  const { profile, inventory, getMasteryCleared, getEnemyKills } = useGameStore();
   const lang = profile.preferred_lang;
   const [selectedTiers, setSelectedTiers] = useState<Partial<Record<EnemyId, number>>>({});
 
@@ -126,6 +133,34 @@ export function BossesView({ onStartBoss, embedded }: BossesViewProps) {
                       </span>
                     </span>
                   </div>
+                  {(BOSS_SIGNATURE_DROPS[bossId] ?? []).length > 0 && (
+                    <div className="rpg-card space-y-1.5 px-3 py-2">
+                      <div className="flex items-center gap-1 text-[10px] font-semibold text-[#9d95a8] uppercase">
+                        <Gift className="h-3 w-3 text-[#d9a441]" />
+                        {lang === 'fr' ? 'Cosmétiques' : 'Cosmetic drops'}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {(BOSS_SIGNATURE_DROPS[bossId] ?? []).map((key) => {
+                          const item = getShopItem(key);
+                          if (!item) return null;
+                          const owned = inventory.includes(key);
+                          return (
+                            <span
+                              key={key}
+                              className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                owned
+                                  ? 'border-[#3fa37a]/40 bg-[#3fa37a]/10 text-[#79d4ac]'
+                                  : 'border-[#d9a441]/30 bg-[#2a2319]/60 text-[#f0c869]'
+                              }`}
+                            >
+                              {owned && <Check className="h-2.5 w-2.5" />}
+                              {item.name[lang]}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

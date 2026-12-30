@@ -219,6 +219,9 @@ export interface ShopItemDef {
   color: string;
   value: string;
   free?: boolean;
+  dropOnly?: boolean;
+  achievementOnly?: boolean;
+  dropSource?: Record<Lang, string>;
   bonusDamage?: number;
   bonusCrit?: number;
   bonusHp?: number;
@@ -506,6 +509,7 @@ export interface PvpResultSummary {
   leveledUp: boolean;
   newLevel: number;
   durationSec: number;
+  lootItemKey?: string | null;
 }
 
 export type CoopDifficulty = 'normal' | 'heroic' | 'mythic';
@@ -612,4 +616,5 @@ export interface CoopResultSummary {
   inkEarned: number;
   leveledUp: boolean;
   newLevel: number;
+  lootItemKey?: string | null;
 }

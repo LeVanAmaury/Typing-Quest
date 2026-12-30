@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Crown,
   Flame,
+  Gift,
   Heart,
   Shield,
   Skull,
@@ -16,6 +17,7 @@ import {
   COOP_DIFFICULTIES,
   ENEMIES,
   getCoopClassKit,
+  getShopItem,
 } from '../../data/gameData';
 import { SPELL_WORDS, WORDLISTS, getDifficultyWordList } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
@@ -990,6 +992,19 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
               <span className="text-[#f0c869]">+{summary.goldEarned} Or</span>
               <span className="text-[#b197fc]">+{summary.inkEarned} Encre</span>
             </div>
+
+            {summary.lootItemKey && getShopItem(summary.lootItemKey) && (() => {
+              const lootItem = getShopItem(summary.lootItemKey)!;
+              return (
+                <div className="mt-3 flex items-center justify-center gap-2 rounded-[4px] border border-[#d9a441]/50 bg-[#2a2319]/80 px-3 py-2 text-xs font-bold">
+                  <Gift className="h-4 w-4 text-[#f0c869]" />
+                  <span className="text-[#efe9dc]">
+                    {lang === 'fr' ? 'Butin débloqué :' : 'Loot unlocked:'}
+                  </span>
+                  <span style={{ color: lootItem.color }}>{lootItem.name[lang]}</span>
+                </div>
+              );
+            })()}
 
             {summary.victory && (
               <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#79d4ac]">
