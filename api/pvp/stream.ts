@@ -1,4 +1,4 @@
-import { cleanCode, cleanPeerId, sbFetch } from '../_pvpDb';
+import { cleanCode, cleanPeerId, sbFetch } from '../_pvpDb.js';
 
 interface PvpRoomRow {
   code: string;

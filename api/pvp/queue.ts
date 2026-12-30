@@ -5,7 +5,7 @@ import {
   generateSeed,
   json,
   sbFetch,
-} from '../_pvpDb';
+} from '../_pvpDb.js';
 
 interface PvpQueueRow {
   peer_id: string;

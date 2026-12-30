@@ -6,7 +6,7 @@ import {
   generateSeed,
   json,
   sbFetch,
-} from '../_pvpDb';
+} from '../_pvpDb.js';
 
 interface PvpRoomRow {
   code: string;
