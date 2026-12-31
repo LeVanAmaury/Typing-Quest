@@ -67,7 +67,7 @@ export const WORDLISTS: Record<Lang, Record<WordPool, string[]>> = {
       'la', 'forge', 'chante', 'quand', 'les', 'doigts', 'dansent', 'sans', 'hésiter.',
       'un', 'seul', 'combo', 'parfait', 'vaut', 'mille', 'coups', 'maladroits.',
       'les', 'étoiles', 'veillent', 'sur', 'le', 'héros', 'fidèle', 'à', 'son', 'rituel.',
-      'au', 'cœur', 'du', 'volcan,', 'le', 'feu', 'répond', 'à', 'la', 'vitesse.',
+      'au', 'coeur', 'du', 'volcan,', 'le', 'feu', 'répond', 'à', 'la', 'vitesse.',
     ],
     long_words: [
       'chevalier', 'incantation', 'catastrophe', 'labyrinthique', 'éblouissant', 'sanctuaire',
@@ -77,7 +77,7 @@ export const WORDLISTS: Record<Lang, Record<WordPool, string[]>> = {
       'souffrance', 'triomphant', 'éternité', 'mystérieux', 'invincible', 'apocalypse',
       'phosphorescent', 'résonance', 'harmonie', 'splendeur', 'vertigineux', 'glaciaire',
       'stratagème', 'chronique', 'parchemin', 'forgeron', 'ascension', 'renaissance',
-      'tempête-bleue', 'voile-nocturne', 'cœur-de-givre', 'croc-acier', 'clairvoyance',
+      'tempête-bleue', 'voile-nocturne', 'coeur-de-givre', 'croc-acier', 'clairvoyance',
     ],
   },
   en: {

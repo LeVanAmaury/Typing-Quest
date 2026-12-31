@@ -83,8 +83,13 @@ const HeroPortrait3D = memo(function HeroPortrait3D({
 export function HeroProfileView({ initialTab }: { initialTab?: SheetTab } = {}) {
   const {
     profile,
+    isGuest,
     inventory,
+    talismanArmed,
+    consumables,
     upgradeStat,
+    respecStats,
+    resetGuestSave,
     setHeroClass,
     upgradeWeapon,
     performAscension,
@@ -95,6 +100,7 @@ export function HeroProfileView({ initialTab }: { initialTab?: SheetTab } = {}) 
     getEnemyKills,
     getAchievementProgress,
   } = useGameStore();
+  const [confirmResetGuest, setConfirmResetGuest] = useState(false);
   const lang = profile.preferred_lang;
   const [sheetTab, setSheetTab] = useState<SheetTab>(initialTab ?? 'stats');
 
@@ -281,6 +287,36 @@ export function HeroProfileView({ initialTab }: { initialTab?: SheetTab } = {}) 
                 </div>
               </div>
             </div>
+
+            {isGuest && (
+              <div className="border-t border-[#ebe2d0]/10 pt-3">
+                {!confirmResetGuest ? (
+                  <button
+                    onClick={() => setConfirmResetGuest(true)}
+                    className="w-full text-center text-[10px] font-semibold text-[#9d95a8] underline-offset-4 hover:text-[#e06c75] hover:underline"
+                  >
+                    {lang === 'fr'
+                      ? 'Réinitialiser la sauvegarde invité'
+                      : 'Reset guest save'}
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setConfirmResetGuest(false)}
+                      className="rpg-btn-ghost flex-1 py-1.5 text-[10px] font-semibold"
+                    >
+                      {lang === 'fr' ? 'Annuler' : 'Cancel'}
+                    </button>
+                    <button
+                      onClick={resetGuestSave}
+                      className="rpg-btn-crimson flex-1 py-1.5 text-[10px] font-bold"
+                    >
+                      {lang === 'fr' ? 'Confirmer' : 'Confirm'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -307,16 +343,94 @@ export function HeroProfileView({ initialTab }: { initialTab?: SheetTab } = {}) 
           </div>
 
           {/* TAB 1: Stats & Forge */}
-          {sheetTab === 'stats' && (
+          {sheetTab === 'stats' && (() => {
+            const heroDef = CLASSES[profile.hero_class];
+            const weaponDef = getShopItem(profile.equipped_weapon);
+            const auraDef = getShopItem(profile.equipped_aura);
+            const hasBladeSet = completedSets.includes('set_blade');
+            const hasAegisSet = completedSets.includes('set_aegis');
+            const effMaxHp =
+              heroDef.baseHp +
+              profile.stat_endurance * 18 +
+              (auraDef?.bonusHp ?? 0) +
+              (hasAegisSet ? 15 : 0);
+            const effShield =
+              (profile.hero_class === 'Tank' ? 20 : 0) +
+              (auraDef?.bonusShield ?? 0) +
+              (hasAegisSet ? 10 : 0);
+            const effDmg = Math.round(
+              (heroDef.baseDamage +
+                profile.stat_speed * 3 +
+                (profile.camp_forge_level - 1) * 5 +
+                (weaponDef?.bonusDamage ?? 0) +
+                profile.weapon_upgrade_level * 6 +
+                (auraDef?.bonusDamage ?? 0)) *
+                (1 + profile.ascension_level * 0.2) *
+                (hasBladeSet ? 1.05 : 1)
+            );
+            const effCrit = (heroDef.critMultiplier + (weaponDef?.bonusCrit ?? 0)).toFixed(2);
+            const effDropBonus =
+              (profile.ascension_level >= 2 ? 20 : 0) +
+              (talismanArmed && (consumables.talisman_loot ?? 0) > 0 ? 25 : 0);
+            const totalSpent =
+              profile.stat_precision +
+              profile.stat_speed +
+              profile.stat_endurance +
+              profile.stat_focus;
+            const respecCost = totalSpent <= 4 ? 0 : 100;
+
+            return (
             <div className="space-y-6">
+              {/* Effective Combat Stats Summary */}
+              <div className="rpg-card grid grid-cols-2 gap-2.5 p-3.5 text-center sm:grid-cols-5">
+                <div>
+                  <div className="text-[9px] tracking-wider text-[#9d95a8] uppercase">PV Max</div>
+                  <div className="font-mono-game text-sm font-bold text-[#5bc496]">{effMaxHp}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] tracking-wider text-[#9d95a8] uppercase">DMG / mot</div>
+                  <div className="font-mono-game text-sm font-bold text-[#e06c75]">{effDmg}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] tracking-wider text-[#9d95a8] uppercase">Crit</div>
+                  <div className="font-mono-game text-sm font-bold text-[#f0c869]">×{effCrit}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] tracking-wider text-[#9d95a8] uppercase">
+                    {lang === 'fr' ? 'Bouclier' : 'Shield'}
+                  </div>
+                  <div className="font-mono-game text-sm font-bold text-[#7cb8e8]">{effShield}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] tracking-wider text-[#9d95a8] uppercase">
+                    {lang === 'fr' ? 'Drop +' : 'Drop +'}
+                  </div>
+                  <div className="font-mono-game text-sm font-bold text-[#b197fc]">
+                    +{effDropBonus}%
+                  </div>
+                </div>
+              </div>
+
               <div>
-                <div className="mb-3 flex items-center justify-between">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-fantasy text-lg font-bold text-[#efe9dc]">
                     {lang === 'fr' ? 'Attributs' : 'Attributes'}
                   </h2>
-                  <span className="rounded-[3px] border border-[#d9a441]/40 bg-[#d9a441]/12 px-2.5 py-1 font-mono-game text-[11px] font-bold text-[#f0c869]">
-                    {profile.skill_points} {lang === 'fr' ? 'pt(s)' : 'pt(s)'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {totalSpent > 0 && (
+                      <button
+                        onClick={() => void respecStats()}
+                        className="rpg-btn-ghost px-2.5 py-1 text-[10px] font-bold"
+                      >
+                        {lang === 'fr'
+                          ? `Réinitialiser (${respecCost === 0 ? 'Gratuit' : `${respecCost}g`})`
+                          : `Respec (${respecCost === 0 ? 'Free' : `${respecCost}g`})`}
+                      </button>
+                    )}
+                    <span className="rounded-[3px] border border-[#d9a441]/40 bg-[#d9a441]/12 px-2.5 py-1 font-mono-game text-[11px] font-bold text-[#f0c869]">
+                      {profile.skill_points} {lang === 'fr' ? 'pt(s)' : 'pt(s)'}
+                    </span>
+                  </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {stats.map((s) => (
@@ -391,7 +505,8 @@ export function HeroProfileView({ initialTab }: { initialTab?: SheetTab } = {}) 
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* TAB 2: Equipment & Cosmetics */}
           {sheetTab === 'gear' && (

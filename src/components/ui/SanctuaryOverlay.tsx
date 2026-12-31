@@ -22,6 +22,8 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CONSUMABLE_ORDER,
+  CONSUMABLES,
   DAILY_CHECKIN_REWARDS,
   BUILDINGS,
   MAIN_QUEST_STEPS,
@@ -61,9 +63,14 @@ export function SanctuaryOverlay({
     claimCampResources,
     claimDailyCheckin,
     upgradeBuilding,
+    consumables,
+    talismanArmed,
+    toggleTalismanArmed,
+    buyConsumable,
   } = useGameStore();
   const lang = profile.preferred_lang;
   const [campOpen, setCampOpen] = useState(false);
+  const [campTab, setCampTab] = useState<'buildings' | 'alchemy'>('buildings');
   const [ritualOpen, setRitualOpen] = useState(false);
   const [lastUnlockedRelic, setLastUnlockedRelic] = useState<RelicEffectKey | null>(null);
   const [highlighted, setHighlighted] = useState<BuildingId | null>(null);
@@ -381,6 +388,32 @@ export function SanctuaryOverlay({
 
           <div className="rpg-divider my-3" />
 
+          {/* Camp Tabs: Buildings / Alchemy */}
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-[4px] border border-[#ebe2d0]/10 bg-[#121017] p-0.5 text-[11px] font-bold">
+            <button
+              onClick={() => setCampTab('buildings')}
+              className={`rounded-[3px] py-1.5 transition ${
+                campTab === 'buildings'
+                  ? 'bg-[#2f2618] text-[#f0c869]'
+                  : 'text-[#9d95a8] hover:text-[#efe9dc]'
+              }`}
+            >
+              {lang === 'fr' ? 'Bâtiments' : 'Buildings'}
+            </button>
+            <button
+              onClick={() => setCampTab('alchemy')}
+              className={`rounded-[3px] py-1.5 transition ${
+                campTab === 'alchemy'
+                  ? 'bg-[#2f2618] text-[#f0c869]'
+                  : 'text-[#9d95a8] hover:text-[#efe9dc]'
+              }`}
+            >
+              {lang === 'fr' ? 'Alchimie' : 'Alchemy'}
+            </button>
+          </div>
+
+          {campTab === 'buildings' ? (
+            <>
           {/* Claim Resources */}
           <div className="rpg-card flex items-center justify-between p-3">
             <div className="flex items-center gap-3 text-xs font-semibold">
@@ -460,6 +493,57 @@ export function SanctuaryOverlay({
               ? 'Cliquez sur un bâtiment 3D pour le sélectionner.'
               : 'Click any 3D building to inspect it.'}
           </p>
+            </>
+          ) : (
+            <div className="space-y-2">
+              {CONSUMABLE_ORDER.map((cid) => {
+                const c = CONSUMABLES[cid];
+                const stock = consumables[cid] ?? 0;
+                const canAfford = profile.gold >= c.costGold && profile.ink_shards >= c.costInk;
+                return (
+                  <div key={cid} className="rpg-card space-y-2 p-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold" style={{ color: c.color }}>
+                          {c.name[lang]}{' '}
+                          <span className="font-mono-game text-[#efe9dc]">×{stock}</span>
+                        </div>
+                        <div className="mt-0.5 text-[10px] leading-snug text-[#9d95a8]">
+                          {c.desc[lang]}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => void buyConsumable(cid)}
+                        disabled={!canAfford}
+                        className="rpg-btn-gold shrink-0 px-2.5 py-1 text-[10px] font-bold"
+                      >
+                        {c.costGold}g{c.costInk > 0 ? ` · ${c.costInk}i` : ''}
+                      </button>
+                    </div>
+                    {cid === 'talisman_loot' && (
+                      <button
+                        onClick={toggleTalismanArmed}
+                        disabled={stock <= 0}
+                        className={`w-full rounded-[3px] border py-1 text-[10px] font-bold transition ${
+                          talismanArmed && stock > 0
+                            ? 'border-[#3fa37a]/55 bg-[#3fa37a]/20 text-[#79d4ac]'
+                            : 'border-[#d9a441]/35 bg-[#121017] text-[#f0c869] disabled:opacity-40'
+                        }`}
+                      >
+                        {talismanArmed && stock > 0
+                          ? lang === 'fr'
+                            ? 'Armé pour la prochaine victoire (+25% drop)'
+                            : 'Armed for next victory (+25% drop)'
+                          : lang === 'fr'
+                          ? 'Armer (+25% drop cosmétique)'
+                          : 'Arm (+25% cosmetic drop)'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           </div>
         </aside>
       )}

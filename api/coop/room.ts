@@ -576,6 +576,80 @@ export async function POST(request: Request) {
       return json({ ok: true, hp: revivedHp });
     }
 
+    if (action === 'chat') {
+      const code = cleanCode(body.code);
+      const peerId = cleanPeerId(body.peerId);
+      const username = typeof body.username === 'string' ? body.username.slice(0, 32) : 'Héros';
+      const text = typeof body.text === 'string' ? body.text.trim().slice(0, 80) : '';
+      if (code.length !== 6 || peerId.length < 4 || !text) {
+        return json({ ok: false, error: 'INVALID_REQUEST' }, 400);
+      }
+      await sbFetch('coop_events', {
+        method: 'POST',
+        prefer: 'return=minimal',
+        body: JSON.stringify({
+          room_code: code,
+          sender_peer_id: peerId,
+          event_type: 'lobby_chat',
+          payload: { username, text },
+        }),
+      });
+      return json({ ok: true });
+    }
+
+    if (action === 'rematch') {
+      const code = cleanCode(body.code);
+      const peerId = cleanPeerId(body.peerId);
+      if (code.length !== 6 || peerId.length < 4) {
+        return json({ ok: false, error: 'INVALID_REQUEST' }, 400);
+      }
+      const fetchRes = await sbFetch<CoopRoomRow[]>(
+        `coop_rooms?code=eq.${encodeURIComponent(code)}&select=*`
+      );
+      const room = fetchRes.data?.[0];
+      if (!room) {
+        return json({ ok: false, error: 'ROOM_NOT_FOUND' }, 404);
+      }
+      if (room.status === 'waiting') {
+        return json({ ok: true, room });
+      }
+      const humans = room.players
+        .filter((p) => !p.isBot)
+        .map((p) => {
+          const mhp = classMaxHp(p.heroClass);
+          return {
+            ...p,
+            hp: mhp,
+            maxHp: mhp,
+            shield: classInitShield(p.heroClass),
+            alive: true,
+            damageDealt: 0,
+            wpm: 0,
+            spellsCast: 0,
+            seenAt: nowIso,
+          };
+        });
+      const previewHp = calcBossMaxHp(
+        room.boss_id,
+        room.difficulty,
+        Math.max(2, humans.length)
+      );
+      const seed = generateSeed();
+      const upd = await sbFetch<CoopRoomRow[]>(`coop_rooms?code=eq.${encodeURIComponent(code)}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: JSON.stringify({
+          status: 'waiting',
+          seed,
+          players: humans,
+          boss_hp: previewHp,
+          boss_max_hp: previewHp,
+          updated_at: nowIso,
+        }),
+      });
+      return json({ ok: true, room: upd.data?.[0] ?? room });
+    }
+
     if (action === 'leave') {
       const code = cleanCode(body.code);
       const peerId = cleanPeerId(body.peerId);

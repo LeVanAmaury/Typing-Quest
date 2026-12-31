@@ -2,8 +2,11 @@ import type {
   AchievementDef,
   BiomeDef,
   BiomeId,
+  BossMechanicDef,
   BuildingDef,
   ClassDef,
+  ConsumableDef,
+  ConsumableId,
   CoopDifficulty,
   CoopTeamBuffType,
   DailyCheckinRewardDef,
@@ -959,7 +962,7 @@ export const STORY_QUESTS: QuestDef[] = [
     enemyId: 'frost_archon',
     rooms: ['wraith', 'frost_archon'],
     words: {
-      fr: ['tempête-bleue', 'cœur-de-givre', 'métamorphose', 'impénétrable', 'éternité', 'invincible', 'apocalypse', 'clairvoyance', 'splendeur', 'archimage'],
+      fr: ['tempête-bleue', 'coeur-de-givre', 'métamorphose', 'impénétrable', 'éternité', 'invincible', 'apocalypse', 'clairvoyance', 'splendeur', 'archimage'],
       en: ['blue-tempest', 'frost-heart', 'metamorphosis', 'impenetrable', 'eternity', 'invincible', 'apocalypse', 'clairvoyance', 'splendor', 'archmage'],
     },
     rewardXp: 980,
@@ -2915,3 +2918,100 @@ export function getProgressionUnlocks(params: {
     bossesDefeatedCount,
   };
 }
+
+export const CONSUMABLES: Record<ConsumableId, ConsumableDef> = {
+  elixir_heal: {
+    id: 'elixir_heal',
+    name: { fr: 'Élixir de Vie', en: 'Life Elixir' },
+    desc: {
+      fr: 'Restaure +45% de vos PV max instantanément en combat (F1).',
+      en: 'Restores +45% of your max HP instantly in combat (F1).',
+    },
+    costGold: 90,
+    costInk: 0,
+    hotkey: 'F1',
+    color: '#5bc496',
+  },
+  scroll_freeze: {
+    id: 'scroll_freeze',
+    name: { fr: 'Parchemin de Stase', en: 'Stasis Scroll' },
+    desc: {
+      fr: 'Fige tous les chronos ennemis pendant 5 secondes (F2).',
+      en: 'Freezes all enemy timers for 5 seconds (F2).',
+    },
+    costGold: 120,
+    costInk: 15,
+    hotkey: 'F2',
+    color: '#7cb8e8',
+  },
+  talisman_loot: {
+    id: 'talisman_loot',
+    name: { fr: 'Talisman du Chercheur', en: 'Seeker’s Talisman' },
+    desc: {
+      fr: '+25% chance de drop cosmétique sur votre prochaine victoire.',
+      en: '+25% cosmetic drop chance on your next victory.',
+    },
+    costGold: 220,
+    costInk: 35,
+    color: '#f0c869',
+  },
+};
+
+export const CONSUMABLE_ORDER: ConsumableId[] = [
+  'elixir_heal',
+  'scroll_freeze',
+  'talisman_loot',
+];
+
+export const BOSS_MECHANICS: Partial<Record<EnemyId, BossMechanicDef>> = {
+  stone_golem: {
+    tag: 'armor',
+    name: { fr: 'Carapace de Pierre', en: 'Stone Carapace' },
+    badge: { fr: 'CARAPACE', en: 'CARAPACE' },
+    desc: {
+      fr: 'Réduit les dégâts de 45% jusqu’à ce que le mot Brise-Roc soit tapé.',
+      en: 'Reduces damage by 45% until the Shatter-Rock word is typed.',
+    },
+    color: '#94a3b8',
+  },
+  number_lich: {
+    tag: 'formula',
+    name: { fr: 'Formule Maudite', en: 'Cursed Formula' },
+    badge: { fr: 'FORMULE', en: 'FORMULA' },
+    desc: {
+      fr: 'Réussie : +35% Sort. Ratée : -25% Sort.',
+      en: 'Cleared: +35% Spell. Missed: -25% Spell.',
+    },
+    color: '#fb923c',
+  },
+  obsidian_dragon: {
+    tag: 'ember',
+    name: { fr: 'Souffle Ardent', en: 'Fiery Breath' },
+    badge: { fr: 'SOUFFLE ×2', en: 'BREATH ×2' },
+    desc: {
+      fr: 'Chrono court mais inflige ×2 dégâts si contré à temps.',
+      en: 'Short timer, but deals ×2 damage when countered in time.',
+    },
+    color: '#ef4444',
+  },
+  frost_archon: {
+    tag: 'frost',
+    name: { fr: 'Blizzard Runique', en: 'Runic Blizzard' },
+    badge: { fr: 'GIVRE', en: 'FROST' },
+    desc: {
+      fr: 'Ralentit le Sort de 50% tant qu’actif. Purgé : fige le temps 2s.',
+      en: 'Slows Spell charge by 50% while active. Cleared: freezes 2s.',
+    },
+    color: '#7dd3fc',
+  },
+  ink_titan: {
+    tag: 'corrupt',
+    name: { fr: 'Corruption d’Encre', en: 'Ink Corruption' },
+    badge: { fr: 'CORRUPTION', en: 'CORRUPT' },
+    desc: {
+      fr: 'Se multiplie si ratée. Purgée : ×1.6 dégâts.',
+      en: 'Multiplies if missed. Purged: ×1.6 damage.',
+    },
+    color: '#e879f9',
+  },
+};

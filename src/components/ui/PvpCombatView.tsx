@@ -18,6 +18,12 @@ import { useGameStore } from '../../hooks/useGameStore';
 import { openRoomSse, pvpRoomApi } from '../../lib/pvpSse';
 import { createSeededRng } from '../../lib/seededRandom';
 import { soundEngine } from '../../lib/sound';
+import {
+  matchesExact,
+  matchesPrefix,
+  pickNonCollidingWord,
+  recordMissedChar,
+} from '../../lib/typing';
 import type { PvpMatchConfig, PvpResultSummary } from '../../types/game';
 import { PvpArenaScene, type PvpProjectileEvent } from '../three/PvpArenaScene';
 import type { HeroAnimState } from '../three/HeroModel';
@@ -45,6 +51,7 @@ interface PvpCombatViewProps {
   config: PvpMatchConfig;
   onExit: () => void;
   onRematchBot?: () => void;
+  onRematchRoom?: (roomCode: string) => void;
 }
 
 const SLOT_POSITIONS = [
@@ -55,8 +62,13 @@ const SLOT_POSITIONS = [
   { top: '61%', left: '38%' },
 ];
 
-export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewProps) {
-  const { recordPvpResult } = useGameStore();
+export function PvpCombatView({
+  config,
+  onExit,
+  onRematchBot,
+  onRematchRoom,
+}: PvpCombatViewProps) {
+  const { recordPvpResult, forgiveAccents } = useGameStore();
   const lang = config.lang;
   const biome = BIOMES[config.biome] || BIOMES.citadel;
 
@@ -469,11 +481,9 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
       if (isHeal) {
         text = lang === 'fr' ? 'soin' : 'heal';
       } else if (isSpell) {
-        const list = SPELL_WORDS[lang];
-        text = list[Math.floor(Math.random() * list.length)];
+        text = pickNonCollidingWord(SPELL_WORDS[lang], prev, forgiveAccents);
       } else {
-        text = wordStream[streamCursorRef.current % wordStream.length];
-        streamCursorRef.current += 1;
+        text = pickNonCollidingWord(wordStream, prev, forgiveAccents, streamCursorRef);
       }
 
       const baseMs = suddenDeathRef.current ? 4600 : 5800;
@@ -490,7 +500,7 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
         },
       ];
     });
-  }, [lang, myStats.maxHp, setWordsSync, wordStream]);
+  }, [forgiveAccents, lang, myStats.maxHp, setWordsSync, wordStream]);
 
   // Spawner & match clock
   useEffect(() => {
@@ -679,8 +689,8 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
       }
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        const match = wordsOnScreen.find(
-          (w) => w.text.toLowerCase() === typed.trim().toLowerCase()
+        const match = wordsOnScreen.find((w) =>
+          matchesExact(w.text, typed.trim(), forgiveAccents)
         );
         if (match) completeWord(match);
         return;
@@ -693,9 +703,9 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
         let targetChip = lockedWordId
           ? wordsOnScreen.find((w) => w.id === lockedWordId)
           : undefined;
-        if (!targetChip || !targetChip.text.toLowerCase().startsWith(candidateStr.toLowerCase())) {
+        if (!targetChip || !matchesPrefix(targetChip.text, candidateStr, forgiveAccents)) {
           targetChip = wordsOnScreen.find((w) =>
-            w.text.toLowerCase().startsWith(candidateStr.toLowerCase())
+            matchesPrefix(w.text, candidateStr, forgiveAccents)
           );
         }
 
@@ -704,13 +714,16 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
           setTyped(candidateStr);
           correctKeysRef.current += 1;
           soundEngine.playKeystroke(comboRef.current);
-          if (candidateStr.toLowerCase() === targetChip.text.toLowerCase()) {
+          if (matchesExact(targetChip.text, candidateStr, forgiveAccents)) {
             completeWord(targetChip);
           }
         } else {
+          const cur = lockedWordId ? wordsOnScreen.find((w) => w.id === lockedWordId) : undefined;
+          if (cur) recordMissedChar(cur.text[typed.length]);
           soundEngine.playError();
           setShakeUi(true);
           window.setTimeout(() => setShakeUi(false), 180);
+          if (comboRef.current >= 5) soundEngine.playComboBreak();
           setCombo(0);
           comboRef.current = 0;
         }
@@ -718,7 +731,7 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [castClassSpell, completeWord, lockedWordId, spellCharge, summary, typed, wordsOnScreen]);
+  }, [castClassSpell, completeWord, forgiveAccents, lockedWordId, spellCharge, summary, typed, wordsOnScreen]);
 
   const handleLeave = () => {
     if (!config.isBot && !endedRef.current) {
@@ -1135,6 +1148,21 @@ export function PvpCombatView({ config, onExit, onRematchBot }: PvpCombatViewPro
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {lang === 'fr' ? 'Rejouer' : 'Rematch'}
+                </button>
+              )}
+              {!summary.isBot && onRematchRoom && (
+                <button
+                  onClick={() => {
+                    void pvpRoomApi({
+                      action: 'rematch',
+                      code: config.roomCode,
+                      peerId: config.me.peerId,
+                    }).then(() => onRematchRoom(config.roomCode));
+                  }}
+                  className="rpg-btn-gold flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-bold"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {lang === 'fr' ? 'Rejouer ensemble' : 'Rematch Together'}
                 </button>
               )}
             </div>

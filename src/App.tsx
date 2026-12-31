@@ -64,12 +64,28 @@ function TypingQuestApp() {
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [dismissedAutoTutorial, setDismissedAutoTutorial] = useState(false);
   const [heroInitialTab, setHeroInitialTab] = useState<'stats' | 'gear' | 'ascension' | 'codex'>('stats');
+  const [pendingInvite, setPendingInvite] = useState<{ mode: 'pvp' | 'coop'; code: string } | null>(null);
   const [combatConfig, setCombatConfig] = useState<ActiveCombatConfig | null>(null);
   const [combatKey, setCombatKey] = useState(1);
   const [pvpConfig, setPvpConfig] = useState<PvpMatchConfig | null>(null);
   const [pvpKey, setPvpKey] = useState(1);
   const [coopConfig, setCoopConfig] = useState<CoopMatchConfig | null>(null);
   const [coopKey, setCoopKey] = useState(1);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const coopCode = params.get('coop')?.trim().toUpperCase();
+    const pvpCode = params.get('pvp')?.trim().toUpperCase();
+    if (coopCode && coopCode.length === 6) {
+      setPendingInvite({ mode: 'coop', code: coopCode });
+      setView('coop');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (pvpCode && pvpCode.length === 6) {
+      setPendingInvite({ mode: 'pvp', code: pvpCode });
+      setView('pvp');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -286,6 +302,8 @@ function TypingQuestApp() {
               setHeroInitialTab('ascension');
               setView('hero');
             }}
+            pendingInvite={pendingInvite}
+            onConsumeInvite={() => setPendingInvite(null)}
           />
         )}
         {view === 'quests' && (
@@ -327,6 +345,11 @@ function TypingQuestApp() {
                   }
                 : undefined
             }
+            onRematchRoom={(roomCode) => {
+              setPvpConfig(null);
+              setPendingInvite({ mode: 'pvp', code: roomCode });
+              setView('pvp');
+            }}
           />
         )}
         {view === 'coop_combat' && coopConfig && (
@@ -335,6 +358,11 @@ function TypingQuestApp() {
             config={coopConfig}
             onExit={() => {
               setCoopConfig(null);
+              setView('coop');
+            }}
+            onRematchRoom={(roomCode) => {
+              setCoopConfig(null);
+              setPendingInvite({ mode: 'coop', code: roomCode });
               setView('coop');
             }}
           />

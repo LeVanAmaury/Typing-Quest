@@ -3,9 +3,18 @@ import type { HeroClass } from '../types/game';
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private masterVolume = 0.75;
 
   public setEnabled(val: boolean) {
     this.enabled = val;
+  }
+
+  public setVolume(val: number) {
+    this.masterVolume = Math.max(0, Math.min(1, val));
+  }
+
+  public getVolume(): number {
+    return this.masterVolume;
   }
 
   private getCtx(): AudioContext | null {
@@ -38,8 +47,9 @@ class SoundEngine {
     osc.frequency.setValueAtTime(freq, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
 
+    const scaledVol = Math.max(0.0001, volume * this.masterVolume);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+    gain.gain.linearRampToValueAtTime(scaledVol, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -49,8 +59,19 @@ class SoundEngine {
   }
 
   public playKeystroke(combo = 0) {
+    const jitter = 0.98 + Math.random() * 0.04;
     const pitchBoost = Math.min(240, combo * 8);
-    this.tone(420 + pitchBoost, 240 + pitchBoost * 0.4, 0.045, 'triangle', 0.055);
+    this.tone((420 + pitchBoost) * jitter, (240 + pitchBoost * 0.4) * jitter, 0.045, 'triangle', 0.055);
+  }
+
+  public playComboBreak() {
+    this.tone(240, 120, 0.16, 'sawtooth', 0.08);
+    this.tone(160, 80, 0.2, 'triangle', 0.06, 0.04);
+  }
+
+  public playConsumable() {
+    this.tone(587.33, 880, 0.16, 'sine', 0.09);
+    this.tone(880, 1174.66, 0.2, 'triangle', 0.08, 0.06);
   }
 
   public playError() {

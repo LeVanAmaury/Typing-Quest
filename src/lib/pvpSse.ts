@@ -27,7 +27,8 @@ export interface PvpEventRow {
     | 'duel_curse'
     | 'duel_hp'
     | 'duel_ko'
-    | 'duel_forfeit';
+    | 'duel_forfeit'
+    | 'lobby_chat';
   payload: Record<string, unknown>;
   created_at?: string;
 }

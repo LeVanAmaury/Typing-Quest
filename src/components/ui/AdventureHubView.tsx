@@ -47,6 +47,8 @@ interface AdventureHubViewProps {
   onStartCoopRaid: (cfg: CoopMatchConfig) => void;
   onOpenAuth?: () => void;
   onOpenAscension?: () => void;
+  pendingInvite?: { mode: 'pvp' | 'coop'; code: string } | null;
+  onConsumeInvite?: () => void;
 }
 
 export function AdventureHubView({
@@ -61,6 +63,8 @@ export function AdventureHubView({
   onStartCoopRaid,
   onOpenAuth,
   onOpenAscension,
+  pendingInvite,
+  onConsumeInvite,
 }: AdventureHubViewProps) {
   const { profile, unlocks } = useGameStore();
   const lang = profile.preferred_lang;
@@ -270,7 +274,9 @@ export function AdventureHubView({
     );
   };
 
-  const activeUnlocked = isTabUnlocked(activeSubView);
+  const activeUnlocked =
+    isTabUnlocked(activeSubView) ||
+    Boolean(pendingInvite && pendingInvite.mode === activeSubView);
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-22 pb-24 md:pb-14">
@@ -306,10 +312,21 @@ export function AdventureHubView({
         <>
           {activeSubView === 'daily' && <DailyRunView onStartDaily={onStartDaily} embedded />}
           {activeSubView === 'pvp' && (
-            <PvpLobbyView embedded onStartMatch={onStartPvpMatch} onOpenAuth={onOpenAuth} />
+            <PvpLobbyView
+              embedded
+              onStartMatch={onStartPvpMatch}
+              onOpenAuth={onOpenAuth}
+              autoJoinCode={pendingInvite?.mode === 'pvp' ? pendingInvite.code : null}
+              onConsumeAutoJoin={onConsumeInvite}
+            />
           )}
           {activeSubView === 'coop' && (
-            <CoopLobbyView embedded onStartRaid={onStartCoopRaid} />
+            <CoopLobbyView
+              embedded
+              onStartRaid={onStartCoopRaid}
+              autoJoinCode={pendingInvite?.mode === 'coop' ? pendingInvite.code : null}
+              onConsumeAutoJoin={onConsumeInvite}
+            />
           )}
           {activeSubView === 'expeditions' && (
             <ExpeditionsView onStartBiome={onStartBiome} embedded />

@@ -5,8 +5,10 @@ import {
   Copy,
   Crown,
   Globe,
+  Link2,
   Lock,
   LogOut,
+  MessageSquare,
   RefreshCw,
   Shield,
   Skull,
@@ -38,9 +40,16 @@ import { PageHeader } from './RpgPrimitives';
 interface CoopLobbyViewProps {
   embedded?: boolean;
   onStartRaid: (config: CoopMatchConfig) => void;
+  autoJoinCode?: string | null;
+  onConsumeAutoJoin?: () => void;
 }
 
-export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
+export function CoopLobbyView({
+  embedded,
+  onStartRaid,
+  autoJoinCode,
+  onConsumeAutoJoin,
+}: CoopLobbyViewProps) {
   const { user, profile, unlocks, recentCoopRaids, showToast } = useGameStore();
   const lang = profile.preferred_lang;
 
@@ -82,6 +91,9 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [chatFeed, setChatFeed] = useState<{ id: number; username: string; text: string }[]>([]);
+  const autoJoinHandledRef = useRef<string | null>(null);
 
   const [activeRoom, setActiveRoom] = useState<CoopRoomRow | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
@@ -169,7 +181,15 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
           }
         },
         onEvent: (ev) => {
-          if (ev.event_type === 'raid_start') {
+          if (ev.event_type === 'lobby_chat') {
+            const p = ev.payload as { username?: string; text?: string };
+            if (p?.text) {
+              setChatFeed((prev) => [
+                ...prev.slice(-2),
+                { id: ev.id || Date.now(), username: p.username || 'Allié', text: p.text || '' },
+              ]);
+            }
+          } else if (ev.event_type === 'raid_start') {
             const p = ev.payload as {
               roomCode: string;
               seed: string;
@@ -232,13 +252,14 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
     attachRoomSse(res.data.room.code);
   };
 
-  const handleJoinRoom = async (codeOverride?: string) => {
+  const handleJoinRoom = useCallback(async (codeOverride?: string) => {
     if (busy) return;
     const clean = (codeOverride ?? joinCodeInput).trim().toUpperCase();
     if (clean.length !== 6) {
       showToast(lang === 'fr' ? 'Entrez un code de 6 caractères.' : 'Enter a 6-character code.');
       return;
     }
+    setChatFeed([]);
     setBusy(true);
     const res = await coopRoomApi<{ ok: boolean; room?: CoopRoomRow; error?: string }>({
       action: 'join',
@@ -258,7 +279,15 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
     }
     setActiveRoom(res.data.room);
     attachRoomSse(res.data.room.code);
-  };
+  }, [attachRoomSse, busy, joinCodeInput, lang, myFighter, myPeerId, showToast]);
+
+  useEffect(() => {
+    if (!autoJoinCode || autoJoinHandledRef.current === autoJoinCode) return;
+    autoJoinHandledRef.current = autoJoinCode;
+    setJoinCodeInput(autoJoinCode);
+    void handleJoinRoom(autoJoinCode);
+    onConsumeAutoJoin?.();
+  }, [autoJoinCode, handleJoinRoom, onConsumeAutoJoin]);
 
   const handleConfigChange = async (patch: {
     bossId?: EnemyId;
@@ -301,6 +330,30 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
     } catch {
       showToast(activeRoom.code);
     }
+  };
+
+  const handleCopyInviteLink = async () => {
+    if (!activeRoom) return;
+    const url = `${window.location.origin}/?coop=${activeRoom.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      showToast(lang === 'fr' ? 'Lien d’invitation copié !' : 'Invite link copied!');
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      showToast(url);
+    }
+  };
+
+  const handleQuickChat = async (text: string) => {
+    if (!activeRoom) return;
+    await coopRoomApi({
+      action: 'chat',
+      code: activeRoom.code,
+      peerId: myPeerId,
+      username: myFighter.username,
+      text,
+    });
   };
 
   const ClassIcon = (hc: HeroClass) =>
@@ -357,7 +410,18 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  {lang === 'fr' ? 'Copier' : 'Copy'}
+                  {lang === 'fr' ? 'Code' : 'Code'}
+                </button>
+                <button
+                  onClick={() => void handleCopyInviteLink()}
+                  className="rpg-btn-gold inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
+                >
+                  {copiedLink ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5" />
+                  )}
+                  {lang === 'fr' ? 'Lien ami' : 'Invite link'}
                 </button>
               </div>
             </div>
@@ -481,6 +545,37 @@ export function CoopLobbyView({ embedded, onStartRaid }: CoopLobbyViewProps) {
                 {lang === 'fr'
                   ? 'Le chef va lancer le raid...'
                   : 'Waiting for host to launch raid...'}
+              </div>
+            )}
+          </div>
+
+          {/* Quick Reactions Bar */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#ebe2d0]/10 pt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(lang === 'fr'
+                ? ['Prêt !', 'Bonne chance !', 'GG !', 'Encore une !']
+                : ['Ready!', 'Good luck!', 'GG!', 'One more!']
+              ).map((phrase) => (
+                <button
+                  key={phrase}
+                  onClick={() => void handleQuickChat(phrase)}
+                  className="rpg-btn-ghost px-2.5 py-1 text-[10px] font-semibold"
+                >
+                  {phrase}
+                </button>
+              ))}
+            </div>
+            {chatFeed.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#efe9dc]">
+                <MessageSquare className="h-3 w-3 text-[#d9a441]" />
+                {chatFeed.map((m) => (
+                  <span
+                    key={m.id}
+                    className="rounded-[3px] border border-[#d9a441]/25 bg-[#121017] px-2 py-0.5 text-[10px]"
+                  >
+                    <strong className="text-[#f0c869]">{m.username} :</strong> {m.text}
+                  </span>
+                ))}
               </div>
             )}
           </div>

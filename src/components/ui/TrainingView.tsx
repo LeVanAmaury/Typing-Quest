@@ -3,10 +3,34 @@ import { RotateCcw, Sparkles, TrendingUp } from 'lucide-react';
 import { WORDLISTS } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import { soundEngine } from '../../lib/sound';
+import {
+  clearWeakChars,
+  getWeakChars,
+  matchesExact,
+  normalizeForMatch,
+  recordMissedChar,
+} from '../../lib/typing';
 import type { Lang, WordPool } from '../../types/game';
 import { PageHeader, StatBadge } from './RpgPrimitives';
 
-function generateWords(lang: Lang, pool: WordPool, count = 48): string[] {
+type TrainingPool = WordPool | 'weak';
+
+function generateWords(lang: Lang, pool: TrainingPool, count = 48): string[] {
+  if (pool === 'weak') {
+    const weakList = getWeakChars(6).map((w) => w.char);
+    const allWords = Array.from(
+      new Set([...WORDLISTS[lang].simple, ...WORDLISTS[lang].long_words])
+    );
+    const targeted =
+      weakList.length > 0
+        ? allWords.filter((w) => {
+            const norm = normalizeForMatch(w, true);
+            return weakList.some((ch) => norm.includes(ch));
+          })
+        : [];
+    const src = targeted.length >= 8 ? targeted : allWords;
+    return Array.from({ length: count }, () => src[Math.floor(Math.random() * src.length)]);
+  }
   const src = WORDLISTS[lang][pool];
   if (pool === 'quotes') {
     const out: string[] = [];
@@ -20,9 +44,10 @@ function generateWords(lang: Lang, pool: WordPool, count = 48): string[] {
 }
 
 export function TrainingView() {
-  const { profile, runHistory, recordRunResult, showToast } = useGameStore();
+  const { profile, runHistory, forgiveAccents, recordRunResult, showToast } = useGameStore();
   const [practiceLang, setPracticeLang] = useState<Lang>(profile.preferred_lang);
-  const [pool, setPool] = useState<WordPool>('simple');
+  const [pool, setPool] = useState<TrainingPool>('simple');
+  const [weakStats, setWeakStats] = useState(() => getWeakChars(6));
   const [duration, setDuration] = useState<30 | 60 | 0>(30);
 
   const [words, setWords] = useState<string[]>(() =>
@@ -127,7 +152,7 @@ export function TrainingView() {
         e.preventDefault();
         if (!typed.trim()) return;
         const targetWord = words[currentIndex];
-        const isCorrect = typed.trim() === targetWord;
+        const isCorrect = matchesExact(targetWord, typed.trim(), forgiveAccents);
         setWordStatus((prev) => ({ ...prev, [currentIndex]: isCorrect ? 'correct' : 'wrong' }));
         setTotalChars((c) => c + targetWord.length + 1);
         if (isCorrect) {
@@ -135,6 +160,15 @@ export function TrainingView() {
           setCompletedWords((w) => w + 1);
           soundEngine.playKeystroke(currentIndex % 15);
         } else {
+          for (let i = 0; i < targetWord.length; i++) {
+            const exp = normalizeForMatch(targetWord[i], forgiveAccents);
+            const got = normalizeForMatch(typed[i] ?? '', forgiveAccents);
+            if (exp !== got) {
+              recordMissedChar(targetWord[i]);
+              break;
+            }
+          }
+          setWeakStats(getWeakChars(6));
           soundEngine.playError();
         }
         setCurrentIndex((i) => i + 1);
@@ -154,7 +188,7 @@ export function TrainingView() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [words, currentIndex, typed, startedAt, finished, reset, practiceLang, pool, completedWords]);
+  }, [words, currentIndex, typed, startedAt, finished, reset, practiceLang, pool, completedWords, forgiveAccents]);
 
   const elapsedMins = startedAt ? Math.max(0.02, (Date.now() - startedAt) / 60000) : 0.02;
   const liveWpm = startedAt ? Math.round(correctChars / 5 / elapsedMins) : 0;
@@ -208,32 +242,36 @@ export function TrainingView() {
           </div>
 
           <div className="flex flex-wrap rounded-[4px] border border-[#ebe2d0]/12 bg-[#15131b] p-0.5 text-[11px]">
-            {(['simple', 'punctuation', 'numbers', 'code', 'quotes', 'long_words'] as WordPool[]).map(
-              (p) => (
-                <button
-                  key={p}
-                  onClick={() => {
-                    setPool(p);
-                    reset(practiceLang, p, duration);
-                  }}
-                  className={`rounded-[3px] px-2.5 py-1 font-semibold capitalize transition ${
-                    pool === p
-                      ? 'bg-[#2f2618] text-[#f0c869]'
-                      : 'text-[#9d95a8] hover:text-[#efe9dc]'
-                  }`}
-                >
-                  {p === 'quotes'
-                    ? lang === 'fr'
-                      ? 'phrases'
-                      : 'quotes'
-                    : p === 'long_words'
-                    ? lang === 'fr'
-                      ? 'longs'
-                      : 'long'
-                    : p}
-                </button>
-              )
-            )}
+            {(
+              ['simple', 'punctuation', 'numbers', 'code', 'quotes', 'long_words', 'weak'] as TrainingPool[]
+            ).map((p) => (
+              <button
+                key={p}
+                onClick={() => {
+                  setPool(p);
+                  reset(practiceLang, p, duration);
+                }}
+                className={`rounded-[3px] px-2.5 py-1 font-semibold capitalize transition ${
+                  pool === p
+                    ? 'bg-[#2f2618] text-[#f0c869]'
+                    : 'text-[#9d95a8] hover:text-[#efe9dc]'
+                }`}
+              >
+                {p === 'quotes'
+                  ? lang === 'fr'
+                    ? 'phrases'
+                    : 'quotes'
+                  : p === 'long_words'
+                  ? lang === 'fr'
+                    ? 'longs'
+                    : 'long'
+                  : p === 'weak'
+                  ? lang === 'fr'
+                    ? 'touches faibles'
+                    : 'weak keys'
+                  : p}
+              </button>
+            ))}
           </div>
 
           <div className="flex rounded-[4px] border border-[#ebe2d0]/12 bg-[#15131b] p-0.5 text-[11px]">
@@ -256,6 +294,34 @@ export function TrainingView() {
           </div>
         </div>
       </div>
+
+      {/* Weak Keys Tracker */}
+      {weakStats.length > 0 && (
+        <div className="rpg-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-[#f0c869]">
+              {lang === 'fr' ? 'Touches les plus ratées :' : 'Most missed keys:'}
+            </span>
+            {weakStats.map((w) => (
+              <span
+                key={w.char}
+                className="rounded-[3px] border border-[#c9444c]/40 bg-[#c9444c]/10 px-2 py-0.5 font-mono-game text-[11px] font-bold text-[#f0a8ad]"
+              >
+                {w.char.toUpperCase()} ×{w.count}
+              </span>
+            ))}
+          </div>
+          <button
+            onClick={() => {
+              clearWeakChars();
+              setWeakStats([]);
+            }}
+            className="text-[10px] font-semibold text-[#9d95a8] underline-offset-4 hover:text-[#efe9dc] hover:underline"
+          >
+            {lang === 'fr' ? 'Effacer' : 'Clear'}
+          </button>
+        </div>
+      )}
 
       {/* Metrics */}
       <div className="grid grid-cols-4 gap-3 sm:max-w-lg">

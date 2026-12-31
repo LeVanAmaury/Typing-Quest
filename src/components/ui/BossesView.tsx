@@ -3,6 +3,7 @@ import { ArrowRight, Check, Coins, Gift, Heart, Lock, Play, Sparkles, Star } fro
 import {
   BIOMES,
   BOSS_LIST,
+  BOSS_MECHANICS,
   BOSS_SIGNATURE_DROPS,
   BOSS_UNLOCK_BIOMES,
   ENEMIES,
@@ -151,6 +152,19 @@ export function BossesView({ onStartBoss, onGoExpeditions, embedded }: BossesVie
                       {Math.round(boss.baseHp * tierDef.hpMult).toLocaleString()}
                     </span>
                   </div>
+                  {BOSS_MECHANICS[bossId] && (
+                    <div className="rpg-card px-3 py-2">
+                      <div
+                        className="text-[10px] font-bold uppercase tracking-wider"
+                        style={{ color: BOSS_MECHANICS[bossId]!.color }}
+                      >
+                        {BOSS_MECHANICS[bossId]!.name[lang]}
+                      </div>
+                      <div className="mt-0.5 text-[10px] leading-snug text-[#9d95a8]">
+                        {BOSS_MECHANICS[bossId]!.desc[lang]}
+                      </div>
+                    </div>
+                  )}
                   <div className="rpg-card flex items-center justify-between gap-2 px-3 py-2">
                     <span className="shrink-0 text-[#9d95a8]">
                       {lang === 'fr' ? 'Mots' : 'Words'}

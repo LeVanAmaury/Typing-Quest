@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import {
   BIOMES,
+  BOSS_MECHANICS,
   CLASSES,
+  CONSUMABLES,
   ENEMIES,
   MASTERY_TIERS,
   RELIC_KEYS,
@@ -30,8 +32,15 @@ import {
 } from '../../data/wordlists';
 import { useGameStore } from '../../hooks/useGameStore';
 import { soundEngine } from '../../lib/sound';
+import {
+  matchesExact,
+  matchesPrefix,
+  pickNonCollidingWord,
+  recordMissedChar,
+} from '../../lib/typing';
 import type {
   ActiveCombatConfig,
+  BossMechanicTag,
   RelicEffectKey,
   RunSummary,
 } from '../../types/game';
@@ -45,6 +54,7 @@ interface WordChip {
   text: string;
   isSpell: boolean;
   isHeal?: boolean;
+  mechanicTag?: BossMechanicTag;
   slot: number;
   createdAt: number;
   durationMs: number;
@@ -74,6 +84,10 @@ const SLOT_POSITIONS = [
 export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const {
     profile,
+    forgiveAccents,
+    consumables,
+    talismanArmed,
+    useConsumable,
     recordRunResult,
     recordWorldBossHit,
     recordRelicDiscovery,
@@ -188,8 +202,13 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const [totalDamageDealt, setTotalDamageDealt] = useState(0);
   const [raidTimeLeft, setRaidTimeLeft] = useState(60);
   const [bossEnraged, setBossEnraged] = useState(false);
+  const [bossArmorActive, setBossArmorActive] = useState(false);
+  const bossArmorActiveRef = useRef(false);
+  bossArmorActiveRef.current = bossArmorActive;
   const [overdriveUntil, setOverdriveUntil] = useState(0);
   const [paused, setPaused] = useState(false);
+  const pausedAtRef = useRef<number | null>(null);
+  const summaryOpenedAtRef = useRef(0);
 
   const [spellCharge, setSpellCharge] = useState(0);
   const [relicCounts, setRelicCounts] = useState<Record<string, number>>(initialRelicCounts);
@@ -218,7 +237,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   const [mistakeUsedInRoom, setMistakeUsedInRoom] = useState(false);
   const [correctKeys, setCorrectKeys] = useState(0);
   const [totalKeys, setTotalKeys] = useState(0);
-  const [startedAt] = useState(() => Date.now());
+  const startedAtRef = useRef(Date.now());
   const [timeFrozenUntil, setTimeFrozenUntil] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [shakeUi, setShakeUi] = useState(false);
@@ -273,6 +292,51 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     window.setTimeout(() => setMonsterAnim((curr) => (curr === anim ? 'idle' : curr)), ms);
   }, []);
 
+  const togglePause = useCallback(
+    (next?: boolean) => {
+      setPaused((prev) => {
+        const target = typeof next === 'boolean' ? next : !prev;
+        if (target === prev) return prev;
+        if (target) {
+          pausedAtRef.current = Date.now();
+        } else {
+          const pausedAt = pausedAtRef.current;
+          pausedAtRef.current = null;
+          if (pausedAt !== null) {
+            const delta = Math.max(0, Date.now() - pausedAt);
+            startedAtRef.current += delta;
+            setWordsSync((list) =>
+              list.map((w) => ({ ...w, createdAt: w.createdAt + delta }))
+            );
+            setTimeFrozenUntil((t) => (t > pausedAt ? t + delta : t));
+            setOverdriveUntil((t) => (t > pausedAt ? t + delta : t));
+            setNowMs(Date.now());
+          }
+        }
+        return target;
+      });
+    },
+    [setWordsSync]
+  );
+
+  const handleUseElixir = useCallback(() => {
+    if (endedRef.current || pausedRef.current || relicDraft || summary) return;
+    if (!useConsumable('elixir_heal')) return;
+    soundEngine.playConsumable();
+    const heal = Math.round(maxHp * 0.45);
+    heroHpRef.current = Math.min(maxHp, heroHpRef.current + heal);
+    setHeroHp(heroHpRef.current);
+    spawnFloater(`+${heal} PV`, '#5bc496', 'hero');
+  }, [maxHp, relicDraft, spawnFloater, summary, useConsumable]);
+
+  const handleUseFreezeScroll = useCallback(() => {
+    if (endedRef.current || pausedRef.current || relicDraft || summary) return;
+    if (!useConsumable('scroll_freeze')) return;
+    soundEngine.playConsumable();
+    setTimeFrozenUntil(Date.now() + 5000);
+    spawnFloater(lang === 'fr' ? 'STASE 5s' : 'STASIS 5s', '#7cb8e8', 'enemy');
+  }, [lang, relicDraft, spawnFloater, summary, useConsumable]);
+
   const spawnWord = useCallback(() => {
     if (endedRef.current || relicDraft || transitioningRef.current || pausedRef.current) return;
     setWordsSync((prev) => {
@@ -295,25 +359,65 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         Math.random() < spellChance &&
         prev.every((w) => !w.isSpell);
 
+      let mechanicTag: BossMechanicTag | undefined;
+      if (!isHeal && !isSpell && !isTutorial && enemyDef.isBoss) {
+        const hasMech = prev.some((w) => Boolean(w.mechanicTag));
+        if (!hasMech) {
+          if (
+            enemyDef.id === 'stone_golem' &&
+            !bossArmorActiveRef.current &&
+            enemyHpRef.current < enemyMaxHp * 0.85 &&
+            Math.random() < 0.28
+          ) {
+            mechanicTag = 'armor';
+            bossArmorActiveRef.current = true;
+            setBossArmorActive(true);
+            spawnFloater(lang === 'fr' ? 'CARAPACE !' : 'CARAPACE!', '#94a3b8', 'enemy');
+          } else if (enemyDef.id === 'number_lich' && Math.random() < 0.24) {
+            mechanicTag = 'formula';
+          } else if (enemyDef.id === 'obsidian_dragon' && Math.random() < 0.24) {
+            mechanicTag = 'ember';
+          } else if (enemyDef.id === 'frost_archon' && Math.random() < 0.24) {
+            mechanicTag = 'frost';
+          } else if (enemyDef.id === 'ink_titan' && Math.random() < 0.24) {
+            mechanicTag = 'corrupt';
+          }
+        }
+      }
+
       let text: string;
-      if (isHeal) {
+      let timerScale = 1;
+      if (mechanicTag === 'armor') {
+        text = lang === 'fr' ? 'brise-roc' : 'shatter-rock';
+      } else if (mechanicTag === 'formula') {
+        const formulas = ['7x8=56', '12+24', '99-33', '404+99', '256/4', '15x3=45'];
+        text = pickNonCollidingWord(formulas, prev, forgiveAccents);
+      } else if (mechanicTag === 'ember') {
+        const embers = lang === 'fr' ? ['souffle', 'braise', 'volcan', 'caldeira'] : ['breath', 'ember', 'inferno', 'scorched'];
+        text = pickNonCollidingWord(embers, prev, forgiveAccents);
+        timerScale = 0.82;
+      } else if (mechanicTag === 'frost') {
+        const frosts = lang === 'fr' ? ['blizzard', 'glaciaire', 'cristal', 'givre'] : ['blizzard', 'glacial', 'crystal', 'frost'];
+        text = pickNonCollidingWord(frosts, prev, forgiveAccents);
+      } else if (mechanicTag === 'corrupt') {
+        const corrupts = lang === 'fr' ? ['corrompu', 'neant', 'abyssal', 'tenebres'] : ['corrupt', 'voidling', 'abyssal', 'blight'];
+        text = pickNonCollidingWord(corrupts, prev, forgiveAccents);
+      } else if (isHeal) {
         text = lang === 'fr' ? 'soin' : 'heal';
       } else if (isSpell) {
-        const sList = SPELL_WORDS[lang];
-        text = sList[Math.floor(Math.random() * sList.length)];
+        text = pickNonCollidingWord(SPELL_WORDS[lang], prev, forgiveAccents);
       } else if (config.customWords && config.customWords.length > 0) {
-        text = config.customWords[customCursorRef.current % config.customWords.length];
-        customCursorRef.current += 1;
+        text = pickNonCollidingWord(config.customWords, prev, forgiveAccents, customCursorRef);
       } else {
-        text = wordPoolList[Math.floor(Math.random() * wordPoolList.length)];
+        text = pickNonCollidingWord(wordPoolList, prev, forgiveAccents);
       }
 
       const extraTime =
         getRelicStacks('extra_time') * 1.6 + timerBonusSec + (isTutorial ? 2.5 : 0);
       const enrageMult = bossEnragedRef.current ? 0.88 : 1;
       const durationMs = Math.max(
-        2800,
-        (enemyDef.timerSeconds + extraTime) * 1000 * timerMult * enrageMult
+        2600,
+        (enemyDef.timerSeconds + extraTime) * 1000 * timerMult * enrageMult * timerScale
       );
 
       return [
@@ -323,6 +427,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           text,
           isSpell,
           isHeal,
+          mechanicTag,
           slot,
           createdAt: Date.now(),
           durationMs,
@@ -331,15 +436,20 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     });
   }, [
     config.customWords,
+    config.masteryTier,
     doubleSpellWords,
+    enemyDef.id,
     enemyDef.isBoss,
     enemyDef.timerSeconds,
+    enemyMaxHp,
+    forgiveAccents,
     getRelicStacks,
     isTutorial,
     lang,
     maxHp,
     relicDraft,
     setWordsSync,
+    spawnFloater,
     timerBonusSec,
     timerMult,
     wordPoolList,
@@ -353,7 +463,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setWordsSync(() => []);
       if (victory) setHeroAnim('victory');
 
-      const mins = Math.max(0.08, (Date.now() - startedAt) / 60000);
+      const mins = Math.max(0.08, (Date.now() - startedAtRef.current) / 60000);
       const wpm = Math.round(correctKeys / 5 / mins);
       const acc = totalKeys > 0 ? Math.min(100, (correctKeys / totalKeys) * 100) : 100;
       const highestFloor = isEndless ? Math.max(0, highestFloorClearedRef.current) : undefined;
@@ -484,7 +594,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       recordWorldBossHit,
       scoreMult,
       setWordsSync,
-      startedAt,
       tierDef.rewardMult,
       totalKeys,
       wordsTyped,
@@ -810,11 +919,36 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
   }, [finishRun, isEndless, pickRelic, relicDraft, restAtCampfire, selectedRelicIdx, summary]);
 
   useEffect(() => {
+    if (summary) {
+      summaryOpenedAtRef.current = Date.now();
+    }
+  }, [summary]);
+
+  useEffect(() => {
+    if (!summary) return;
+    const onSummaryKeyDown = (e: KeyboardEvent) => {
+      if (Date.now() - summaryOpenedAtRef.current < 320) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        onReplay();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        onExit();
+      }
+    };
+    window.addEventListener('keydown', onSummaryKeyDown);
+    return () => window.removeEventListener('keydown', onSummaryKeyDown);
+  }, [onExit, onReplay, summary]);
+
+  useEffect(() => {
     enemyHpRef.current = enemyMaxHp;
     setEnemyHp(enemyMaxHp);
     setMonsterAnim('idle');
     bossEnragedRef.current = false;
     setBossEnraged(false);
+    bossArmorActiveRef.current = false;
+    setBossArmorActive(false);
     if (!isEndless && getRelicStacks('room_shield') > 0) {
       heroShieldRef.current += 25 * getRelicStacks('room_shield');
       setHeroShield(heroShieldRef.current);
@@ -836,7 +970,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       const now = Date.now();
       setNowMs(now);
       if (isWorldBoss) {
-        const rem = Math.max(0, Math.ceil(60 - (now - startedAt) / 1000));
+        const rem = Math.max(0, Math.ceil(60 - (now - startedAtRef.current) / 1000));
         setRaidTimeLeft(rem);
         if (rem <= 0 && !endedRef.current) {
           void finishRun(true);
@@ -847,8 +981,18 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       const expired = wordsRef.current.filter((w) => now - w.createdAt >= w.durationMs);
       if (expired.length > 0 && !transitioningRef.current) {
         setWordsSync((prev) => prev.filter((w) => now - w.createdAt < w.durationMs));
+        if (combo > 0 && combo >= 5) soundEngine.playComboBreak();
         setCombo(0);
-        expired.forEach(() => damageHero(effectiveEnemyDamage));
+        expired.forEach((w) => {
+          if (w.mechanicTag === 'formula') {
+            setSpellCharge((c) => Math.max(0, c - 25));
+            spawnFloater(lang === 'fr' ? '-25% SORT' : '-25% SPELL', '#fb923c', 'hero');
+          } else if (w.mechanicTag === 'corrupt') {
+            spawnFloater(lang === 'fr' ? 'CORRUPTION !' : 'CORRUPTED!', '#e879f9', 'enemy');
+            window.setTimeout(() => spawnWord(), 120);
+          }
+          damageHero(effectiveEnemyDamage);
+        });
       }
     }, 100);
     return () => {
@@ -857,16 +1001,18 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     };
   }, [
     bossEnraged,
+    combo,
     damageHero,
     effectiveEnemyDamage,
     enemyDef.spawnIntervalMs,
     finishRun,
     isWorldBoss,
+    lang,
     paused,
     relicDraft,
     setWordsSync,
+    spawnFloater,
     spawnWord,
-    startedAt,
     summary,
     timeFrozenUntil,
   ]);
@@ -907,10 +1053,31 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         spawnFloater('OVERDRIVE', '#f0c869', 'hero');
       }
 
-      const elapsedMins = Math.max(0.05, (Date.now() - startedAt) / 60000);
+      const elapsedMins = Math.max(0.05, (Date.now() - startedAtRef.current) / 60000);
       const currentWpm = correctKeys / 5 / elapsedMins;
 
       let dmg = baseDamage;
+      if (bossArmorActiveRef.current && chip.mechanicTag !== 'armor') {
+        dmg *= 0.55;
+      }
+      if (chip.mechanicTag === 'armor') {
+        bossArmorActiveRef.current = false;
+        setBossArmorActive(false);
+        dmg *= 1.8;
+        spawnFloater(lang === 'fr' ? 'CARAPACE BRISÉE !' : 'ARMOR BROKEN!', '#f0c869', 'enemy');
+      } else if (chip.mechanicTag === 'formula') {
+        setSpellCharge((c) => Math.min(100, c + 35));
+        spawnFloater(lang === 'fr' ? '+35% SORT' : '+35% SPELL', '#b197fc', 'hero');
+      } else if (chip.mechanicTag === 'ember') {
+        dmg *= 2.0;
+        spawnFloater(lang === 'fr' ? 'CONTRE-SOUFFLE ×2' : 'COUNTER ×2', '#f0c869', 'enemy');
+      } else if (chip.mechanicTag === 'frost') {
+        setTimeFrozenUntil(Date.now() + 2000);
+        spawnFloater(lang === 'fr' ? 'GIVRE PURGÉ 2s' : 'FROST PURGED 2s', '#7cb8e8', 'enemy');
+      } else if (chip.mechanicTag === 'corrupt') {
+        dmg *= 1.6;
+        spawnFloater(lang === 'fr' ? 'PURGÉ ×1.6' : 'PURGED ×1.6', '#e879f9', 'enemy');
+      }
       if (overdriveRef.current) dmg *= 1.35;
       const frenzyStacks = getRelicStacks('blood_frenzy');
       if (frenzyStacks > 0) {
@@ -967,8 +1134,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         setHeroShield(heroShieldRef.current);
       }
 
+      const hasFrostWord = wordsRef.current.some((w) => w.mechanicTag === 'frost');
       const chargeGain = Math.round(
-        spellChargeBase * (1 + 0.45 * getRelicStacks('spell_charge'))
+        spellChargeBase *
+          (1 + 0.45 * getRelicStacks('spell_charge')) *
+          (hasFrostWord ? 0.5 : 1)
       );
       setSpellCharge((c) => Math.min(100, c + chargeGain));
 
@@ -999,7 +1169,6 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
       setWordsSync,
       spawnFloater,
       spellChargeBase,
-      startedAt,
       triggerHeroAnim,
       triggerMonsterAnim,
       wordsTyped,
@@ -1018,8 +1187,19 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           setTyped('');
           setLockedWordId(null);
         } else {
-          setPaused((p) => !p);
+          togglePause();
         }
+        return;
+      }
+
+      if (e.key === 'F1') {
+        e.preventDefault();
+        handleUseElixir();
+        return;
+      }
+      if (e.key === 'F2') {
+        e.preventDefault();
+        handleUseFreezeScroll();
         return;
       }
 
@@ -1043,8 +1223,8 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
 
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        const match = wordsOnScreen.find(
-          (w) => w.text.toLowerCase() === typed.trim().toLowerCase()
+        const match = wordsOnScreen.find((w) =>
+          matchesExact(w.text, typed.trim(), forgiveAccents)
         );
         if (match) completeWord(match);
         return;
@@ -1058,9 +1238,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         let targetChip = lockedWordId
           ? wordsOnScreen.find((w) => w.id === lockedWordId)
           : undefined;
-        if (!targetChip || !targetChip.text.toLowerCase().startsWith(candidateStr.toLowerCase())) {
+        if (!targetChip || !matchesPrefix(targetChip.text, candidateStr, forgiveAccents)) {
           targetChip = wordsOnScreen.find((w) =>
-            w.text.toLowerCase().startsWith(candidateStr.toLowerCase())
+            matchesPrefix(w.text, candidateStr, forgiveAccents)
           );
         }
 
@@ -1069,10 +1249,16 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
           setTyped(candidateStr);
           setCorrectKeys((k) => k + 1);
           soundEngine.playKeystroke(combo);
-          if (candidateStr.toLowerCase() === targetChip.text.toLowerCase()) {
+          if (matchesExact(targetChip.text, candidateStr, forgiveAccents)) {
             completeWord(targetChip);
           }
         } else {
+          const currentLocked = lockedWordId
+            ? wordsOnScreen.find((w) => w.id === lockedWordId)
+            : undefined;
+          if (currentLocked) {
+            recordMissedChar(currentLocked.text[typed.length]);
+          }
           soundEngine.playError();
           setShakeUi(true);
           window.setTimeout(() => setShakeUi(false), 200);
@@ -1080,6 +1266,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             setMistakeUsedInRoom(true);
             spawnFloater(lang === 'fr' ? 'Pardonné' : 'Forgiven', '#79d4ac', 'hero');
           } else {
+            if (combo >= 5) soundEngine.playComboBreak();
             setCombo(0);
           }
         }
@@ -1091,7 +1278,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     castClassSpell,
     combo,
     completeWord,
+    forgiveAccents,
     getRelicStacks,
+    handleUseElixir,
+    handleUseFreezeScroll,
     lang,
     lockedWordId,
     mistakeUsedInRoom,
@@ -1099,11 +1289,12 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
     spawnFloater,
     spellCharge,
     summary,
+    togglePause,
     typed,
     wordsOnScreen,
   ]);
 
-  const elapsedMins = Math.max(0.05, (Date.now() - startedAt) / 60000);
+  const elapsedMins = Math.max(0.05, (Date.now() - startedAtRef.current) / 60000);
   const liveWpm = Math.round(correctKeys / 5 / elapsedMins);
   const liveAcc = totalKeys > 0 ? Math.round((correctKeys / totalKeys) * 100) : 100;
   const relicEntries = Object.entries(relicCounts) as [RelicEffectKey, number][];
@@ -1232,6 +1423,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 {isWorldBoss ? `${totalDamageDealt} DMG` : `${enemyHp}/${enemyMaxHp}`}
               </span>
               <span className="font-fantasy flex items-center gap-1 truncate tracking-wide text-[#efe9dc]">
+                {bossArmorActive && <Shield className="h-3 w-3 shrink-0 text-[#94a3b8]" />}
                 {bossEnraged && <Flame className="h-3 w-3 shrink-0 text-[#c9444c]" />}
                 <span className="truncate">{enemyDef.name[lang]}</span>
               </span>
@@ -1246,7 +1438,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             />
             <div className="flex items-center justify-end gap-3 text-[10px] font-semibold">
               <button
-                onClick={() => setPaused((p) => !p)}
+                onClick={() => togglePause()}
                 className="inline-flex items-center gap-1 text-[#9d95a8] transition hover:text-[#f0c869]"
               >
                 <Pause className="h-3 w-3" /> Pause
@@ -1335,7 +1527,9 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
               <div
                 key={chip.id}
                 className={`runic-plaque animate-pop-in absolute -translate-x-1/2 -translate-y-1/2 rounded-[5px] border px-4 py-2 transition ${
-                  chip.isHeal
+                  chip.mechanicTag
+                    ? 'shadow-[0_0_22px_rgba(240,200,105,0.28)]'
+                    : chip.isHeal
                     ? 'border-[#3fa37a]'
                     : chip.isSpell
                     ? 'border-[#d9a441] shadow-[0_0_24px_rgba(217,164,65,0.4)]'
@@ -1345,8 +1539,22 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                     ? 'border-[#f0c869] shadow-[0_0_20px_rgba(240,200,105,0.28)]'
                     : 'border-[#d9a441]/35'
                 }`}
-                style={{ top: pos.top, left: pos.left }}
+                style={{
+                  top: pos.top,
+                  left: pos.left,
+                  borderColor: chip.mechanicTag
+                    ? BOSS_MECHANICS[enemyDef.id]?.color ?? '#f0c869'
+                    : undefined,
+                }}
               >
+                {chip.mechanicTag && (
+                  <div
+                    className="mb-0.5 text-center text-[9px] font-extrabold tracking-[0.2em] uppercase"
+                    style={{ color: BOSS_MECHANICS[enemyDef.id]?.color ?? '#f0c869' }}
+                  >
+                    {BOSS_MECHANICS[enemyDef.id]?.badge[lang] ?? chip.mechanicTag}
+                  </div>
+                )}
                 {chip.isHeal && (
                   <div className="mb-0.5 flex items-center justify-center gap-1 text-[9px] font-bold tracking-[0.2em] text-[#5bc496] uppercase">
                     <Heart className="h-2.5 w-2.5" /> {lang === 'fr' ? 'Soin' : 'Heal'}
@@ -1404,10 +1612,10 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
         </div>
       )}
 
-      {/* Bottom Live Input Bar */}
+      {/* Bottom Live Input Bar + Consumable Belt */}
       {!relicDraft && !summary && !paused && (
-        <div className="pointer-events-none fixed right-4 bottom-6 left-4 z-20 mx-auto max-w-md">
-          <div className="rpg-frame px-5 py-2.5 text-center">
+        <div className="fixed right-4 bottom-6 left-4 z-20 mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-2">
+          <div className="rpg-frame pointer-events-none min-w-[240px] flex-1 px-5 py-2.5 text-center">
             <div className="font-mono-game text-base font-bold text-[#f0c869]">
               {typed || (
                 <span className="font-sans text-xs font-medium tracking-wide text-[#9d95a8]">
@@ -1418,6 +1626,37 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
               )}
               {typed && <span className="animate-caret ml-0.5 text-[#efe9dc]">|</span>}
             </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleUseElixir}
+              disabled={(consumables.elixir_heal ?? 0) <= 0}
+              title={CONSUMABLES.elixir_heal.desc[lang]}
+              className="rpg-frame flex items-center gap-1.5 px-2.5 py-2 text-[11px] font-bold text-[#79d4ac] transition hover:border-[#5bc496] disabled:opacity-40"
+            >
+              <Heart className="h-3.5 w-3.5" />
+              <span className="font-mono-game">F1 ×{consumables.elixir_heal ?? 0}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleUseFreezeScroll}
+              disabled={(consumables.scroll_freeze ?? 0) <= 0}
+              title={CONSUMABLES.scroll_freeze.desc[lang]}
+              className="rpg-frame flex items-center gap-1.5 px-2.5 py-2 text-[11px] font-bold text-[#7cb8e8] transition hover:border-[#7cb8e8] disabled:opacity-40"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="font-mono-game">F2 ×{consumables.scroll_freeze ?? 0}</span>
+            </button>
+            {talismanArmed && (consumables.talisman_loot ?? 0) > 0 && (
+              <span
+                className="rpg-frame border-[#f0c869]/60 px-2.5 py-2 text-[10px] font-bold text-[#f0c869]"
+                title={CONSUMABLES.talisman_loot.desc[lang]}
+              >
+                +25% DROP
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -1435,7 +1674,7 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
             <div className="rpg-divider my-4" />
             <div className="flex flex-col gap-2.5">
               <button
-                onClick={() => setPaused(false)}
+                onClick={() => togglePause(false)}
                 className="rpg-btn-gold flex items-center justify-center gap-2 py-2.5 text-xs font-bold uppercase tracking-wider"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
@@ -1676,6 +1915,11 @@ export function CombatView({ config, onExit, onReplay }: CombatViewProps) {
                 <RotateCcw className="h-3.5 w-3.5" />
                 {lang === 'fr' ? 'Rejouer' : 'Replay'}
               </button>
+            </div>
+            <div className="mt-2.5 text-[10px] tracking-[0.14em] text-[#9d95a8] uppercase">
+              {lang === 'fr'
+                ? 'Entrée / R : Rejouer · Échap : Sanctuaire'
+                : 'Enter / R: Replay · Esc: Sanctuary'}
             </div>
           </div>
         </div>

@@ -14,6 +14,7 @@ import {
   BIOME_SIGNATURE_DROPS,
   BOSS_SIGNATURE_DROPS,
   BUILDINGS,
+  CONSUMABLES,
   COOP_DIFFICULTIES,
   DAILY_CHECKIN_REWARDS,
   DROP_POOL_COSMETICS,
@@ -41,6 +42,8 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   BiomeId,
   BuildingId,
+  ConsumableId,
+  ConsumableInventory,
   CoopDifficulty,
   CoopPlayerState,
   CoopRaidRecord,
@@ -71,6 +74,13 @@ const GUEST_DAILY_WORDS_KEY = 'tq3d_daily_words_v1';
 const GUEST_WB_HITS_KEY = 'tq3d_wb_hits_v1';
 const GUEST_PVP_MATCHES_KEY = 'tq3d_pvp_matches_v1';
 const GUEST_COOP_RAIDS_KEY = 'tq3d_coop_raids_v1';
+const PREFS_KEY = 'tq3d_prefs_v1';
+const CONSUMABLES_KEY_PREFIX = 'tq3d_consumables_v1_';
+const DEFAULT_CONSUMABLES: ConsumableInventory = {
+  elixir_heal: 1,
+  scroll_freeze: 0,
+  talisman_loot: 0,
+};
 
 const FREE_ITEM_KEYS = SHOP_ITEMS.filter((i) => i.free).map((i) => i.key);
 
@@ -348,6 +358,17 @@ interface GameStoreValue {
   isMainQuestClaimed: (stepId: string) => boolean;
   getMainQuestProgress: (stepId: string) => number;
   claimMainQuestStep: (stepId: string) => Promise<boolean>;
+  forgiveAccents: boolean;
+  toggleForgiveAccents: () => void;
+  soundVolume: number;
+  setSoundVolume: (val: number) => void;
+  consumables: ConsumableInventory;
+  talismanArmed: boolean;
+  toggleTalismanArmed: () => void;
+  buyConsumable: (id: ConsumableId) => Promise<boolean>;
+  useConsumable: (id: ConsumableId) => boolean;
+  respecStats: () => Promise<boolean>;
+  resetGuestSave: () => void;
 }
 
 const GameStoreContext = createContext<GameStoreValue | null>(null);
@@ -393,6 +414,77 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     return saved.date === getTodayDateKey() ? saved.words : 0;
   });
   const [toast, setToast] = useState<string | null>(null);
+  const [forgiveAccents, setForgiveAccents] = useState<boolean>(() => {
+    const saved = readLocal<{ forgiveAccents?: boolean }>(PREFS_KEY, {});
+    return saved.forgiveAccents !== false;
+  });
+  const [soundVolume, setSoundVolumeState] = useState<number>(() => {
+    const saved = readLocal<{ soundVolume?: number }>(PREFS_KEY, {});
+    const v = typeof saved.soundVolume === 'number' ? Math.max(0, Math.min(1, saved.soundVolume)) : 0.75;
+    soundEngine.setVolume(v);
+    return v;
+  });
+  const [consumables, setConsumables] = useState<ConsumableInventory>(() =>
+    readLocal<ConsumableInventory>(`${CONSUMABLES_KEY_PREFIX}guest`, DEFAULT_CONSUMABLES)
+  );
+  const [talismanArmed, setTalismanArmed] = useState(false);
+
+  const consumablesStorageKey = `${CONSUMABLES_KEY_PREFIX}${user?.id ?? 'guest'}`;
+
+  useEffect(() => {
+    const loaded = readLocal<ConsumableInventory>(consumablesStorageKey, DEFAULT_CONSUMABLES);
+    setConsumables({
+      elixir_heal: loaded.elixir_heal ?? 0,
+      scroll_freeze: loaded.scroll_freeze ?? 0,
+      talisman_loot: loaded.talisman_loot ?? 0,
+    });
+    if ((loaded.talisman_loot ?? 0) <= 0) setTalismanArmed(false);
+  }, [consumablesStorageKey]);
+
+  const toggleForgiveAccents = useCallback(() => {
+    setForgiveAccents((prev) => {
+      const next = !prev;
+      const saved = readLocal<Record<string, unknown>>(PREFS_KEY, {});
+      writeLocal(PREFS_KEY, { ...saved, forgiveAccents: next });
+      return next;
+    });
+  }, []);
+
+  const setSoundVolume = useCallback((val: number) => {
+    const clamped = Math.max(0, Math.min(1, val));
+    soundEngine.setVolume(clamped);
+    setSoundVolumeState(clamped);
+    const saved = readLocal<Record<string, unknown>>(PREFS_KEY, {});
+    writeLocal(PREFS_KEY, { ...saved, soundVolume: clamped });
+  }, []);
+
+  const toggleTalismanArmed = useCallback(() => {
+    setTalismanArmed((prev) => {
+      if (!prev && (consumables.talisman_loot ?? 0) <= 0) return false;
+      return !prev;
+    });
+  }, [consumables.talisman_loot]);
+
+  const useConsumable = useCallback(
+    (id: ConsumableId): boolean => {
+      if ((consumables[id] ?? 0) <= 0) return false;
+      setConsumables((prev) => {
+        const nextCount = Math.max(0, (prev[id] ?? 0) - 1);
+        const next = { ...prev, [id]: nextCount };
+        writeLocal(consumablesStorageKey, next);
+        if (id === 'talisman_loot' && nextCount <= 0) setTalismanArmed(false);
+        return next;
+      });
+      return true;
+    },
+    [consumables, consumablesStorageKey]
+  );
+
+  const consumeTalismanBonus = useCallback((): number => {
+    if (!talismanArmed || (consumables.talisman_loot ?? 0) <= 0) return 0;
+    useConsumable('talisman_loot');
+    return 0.25;
+  }, [consumables.talisman_loot, talismanArmed, useConsumable]);
   const [tick, setTick] = useState(0);
 
   const isGuest = !user;
@@ -990,6 +1082,84 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     [persistProfilePatch, profile.preferred_lang, showToast]
   );
 
+  const buyConsumable = useCallback(
+    async (id: ConsumableId): Promise<boolean> => {
+      const def = CONSUMABLES[id];
+      if (!def) return false;
+      if (profile.gold < def.costGold || profile.ink_shards < def.costInk) {
+        soundEngine.playError();
+        showToast(
+          profile.preferred_lang === 'fr'
+            ? 'Or ou Encre insuffisants !'
+            : 'Not enough Gold or Ink!'
+        );
+        return false;
+      }
+      await persistProfilePatch({
+        gold: profile.gold - def.costGold,
+        ink_shards: profile.ink_shards - def.costInk,
+      });
+      setConsumables((prev) => {
+        const next = { ...prev, [id]: (prev[id] ?? 0) + 1 };
+        writeLocal(consumablesStorageKey, next);
+        return next;
+      });
+      soundEngine.playCoin();
+      showToast(
+        profile.preferred_lang === 'fr'
+          ? `${def.name.fr} acheté (+1)`
+          : `${def.name.en} purchased (+1)`
+      );
+      return true;
+    },
+    [consumablesStorageKey, persistProfilePatch, profile.gold, profile.ink_shards, profile.preferred_lang, showToast]
+  );
+
+  const respecStats = useCallback(async (): Promise<boolean> => {
+    const totalSpent =
+      profile.stat_precision +
+      profile.stat_speed +
+      profile.stat_endurance +
+      profile.stat_focus;
+    if (totalSpent <= 0) return false;
+    const cost = totalSpent <= 4 ? 0 : 100;
+    if (profile.gold < cost) {
+      soundEngine.playError();
+      showToast(
+        profile.preferred_lang === 'fr'
+          ? `Or insuffisant (${cost}g requis).`
+          : `Not enough Gold (${cost}g required).`
+      );
+      return false;
+    }
+    await persistProfilePatch({
+      gold: profile.gold - cost,
+      skill_points: profile.skill_points + totalSpent,
+      stat_precision: 0,
+      stat_speed: 0,
+      stat_endurance: 0,
+      stat_focus: 0,
+    });
+    soundEngine.playLevelUp();
+    showToast(
+      profile.preferred_lang === 'fr'
+        ? `${totalSpent} point(s) d’attribut réinitialisé(s) !`
+        : `${totalSpent} attribute point(s) refunded!`
+    );
+    return true;
+  }, [persistProfilePatch, profile, showToast]);
+
+  const resetGuestSave = useCallback(() => {
+    if (user) return;
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('tq3d_')) keysToRemove.push(k);
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+    window.location.reload();
+  }, [user]);
+
   const claimCampResources = useCallback(async () => {
     const gainedGold = campPending.gold;
     const gainedInk = campPending.ink;
@@ -1382,11 +1552,13 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         (payload.victory || (payload.mode === 'endless' && (payload.highestFloor ?? 0) >= 3))
       ) {
         const prestigeDropBonus = profile.ascension_level >= 2 ? 0.2 : 0;
+        const talismanBonus = consumeTalismanBonus();
+        const extraDropBonus = prestigeDropBonus + talismanBonus;
         let pickedKey: string | null = null;
         if (payload.mode === 'dungeon') {
           const tier = payload.masteryTier ?? 1;
           const biomeId = payload.biomeOrTarget as BiomeId;
-          const chance = Math.min(0.98, 0.5 + (tier - 1) * 0.1 + prestigeDropBonus);
+          const chance = Math.min(0.98, 0.5 + (tier - 1) * 0.1 + extraDropBonus);
           const preferred = [
             ...(BIOME_SIGNATURE_DROPS[biomeId] ?? []),
             ...(tier >= 3 ? ['aura_stellar', 'aura_lightning'] : []),
@@ -1395,7 +1567,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         } else if (payload.mode === 'boss') {
           const tier = payload.masteryTier ?? 1;
           const bossId = payload.bossId as EnemyId | undefined;
-          const chance = Math.min(0.98, 0.55 + (tier - 1) * 0.1 + prestigeDropBonus);
+          const chance = Math.min(0.98, 0.55 + (tier - 1) * 0.1 + extraDropBonus);
           const preferred = [
             ...(bossId ? BOSS_SIGNATURE_DROPS[bossId] ?? [] : []),
             ...(tier >= 3 ? ['aura_stellar'] : []),
@@ -1408,10 +1580,10 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
             'aura_flame',
             'aura_emerald',
           ];
-          pickedKey = rollCosmeticDrop(nextInv, preferred, Math.min(0.98, 0.5 + prestigeDropBonus));
+          pickedKey = rollCosmeticDrop(nextInv, preferred, Math.min(0.98, 0.5 + extraDropBonus));
         } else if (payload.mode === 'endless') {
           const floor = payload.highestFloor ?? 0;
-          const chance = Math.min(0.98, Math.min(0.85, 0.3 + floor * 0.04) + prestigeDropBonus);
+          const chance = Math.min(0.98, Math.min(0.85, 0.3 + floor * 0.04) + extraDropBonus);
           const preferred = [
             ...(floor >= 15 ? ['title_spire_lord'] : []),
             'aura_stellar',
@@ -1566,6 +1738,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       refreshDailyLeaderboard,
       refreshEndlessLeaderboard,
       calcCollectionScore,
+      consumeTalismanBonus,
     ]
   );
 
@@ -1922,10 +2095,11 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
           ...(BIOME_SIGNATURE_DROPS[payload.biome] ?? []),
         ];
         const prestigeDropBonus = profile.ascension_level >= 2 ? 0.2 : 0;
+        const talismanBonus = consumeTalismanBonus();
         const dropped = rollCosmeticDrop(
           nextInv,
           preferred,
-          Math.min(0.98, 0.45 + prestigeDropBonus)
+          Math.min(0.98, 0.45 + prestigeDropBonus + talismanBonus)
         );
         if (dropped) {
           await addInventoryItem(dropped);
@@ -2022,7 +2196,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         lootItemKey,
       };
     },
-    [addInventoryItem, calcCollectionScore, inventory, persistProfilePatch, profile, refreshPvpMatches, user]
+    [addInventoryItem, calcCollectionScore, consumeTalismanBonus, inventory, persistProfilePatch, profile, refreshPvpMatches, user]
   );
 
   const recordCoopResult = useCallback(
@@ -2060,10 +2234,12 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
       let nextInv = inventory;
       if (payload.victory) {
         const prestigeDropBonus = profile.ascension_level >= 2 ? 0.2 : 0;
+        const talismanBonus = consumeTalismanBonus();
         const dropChance = Math.min(
           0.98,
           (payload.difficulty === 'mythic' ? 0.95 : payload.difficulty === 'heroic' ? 0.75 : 0.55) +
-            prestigeDropBonus
+            prestigeDropBonus +
+            talismanBonus
         );
         const preferred = [
           ...(BOSS_SIGNATURE_DROPS[payload.bossId] ?? []),
@@ -2156,7 +2332,7 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
         lootItemKey,
       };
     },
-    [addInventoryItem, calcCollectionScore, inventory, persistProfilePatch, profile, refreshCoopRaids, user]
+    [addInventoryItem, calcCollectionScore, consumeTalismanBonus, inventory, persistProfilePatch, profile, refreshCoopRaids, user]
   );
 
   const recordWorldBossHit = useCallback(
@@ -2505,6 +2681,17 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     isMainQuestClaimed,
     getMainQuestProgress,
     claimMainQuestStep,
+    forgiveAccents,
+    toggleForgiveAccents,
+    soundVolume,
+    setSoundVolume,
+    consumables,
+    talismanArmed,
+    toggleTalismanArmed,
+    buyConsumable,
+    useConsumable,
+    respecStats,
+    resetGuestSave,
   };
 
   return <GameStoreContext.Provider value={value}>{children}</GameStoreContext.Provider>;

@@ -4,8 +4,10 @@ import {
   Check,
   Copy,
   KeyRound,
+  Link2,
   Loader2,
   LogOut,
+  MessageSquare,
   Shield,
   Sparkles,
   Sword,
@@ -42,6 +44,8 @@ interface PvpLobbyViewProps {
   embedded?: boolean;
   onStartMatch: (config: PvpMatchConfig) => void;
   onOpenAuth?: () => void;
+  autoJoinCode?: string | null;
+  onConsumeAutoJoin?: () => void;
 }
 
 function generateSeed(): string {
@@ -58,7 +62,13 @@ interface ActiveRoomState {
   countdown: number | null;
 }
 
-export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyViewProps) {
+export function PvpLobbyView({
+  embedded,
+  onStartMatch,
+  onOpenAuth,
+  autoJoinCode,
+  onConsumeAutoJoin,
+}: PvpLobbyViewProps) {
   const { user, profile, isGuest, recentPvpMatches, showToast } = useGameStore();
   const lang = profile.preferred_lang;
 
@@ -100,6 +110,9 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
   const [busyAction, setBusyAction] = useState(false);
   const [activeRoom, setActiveRoom] = useState<ActiveRoomState | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [chatFeed, setChatFeed] = useState<{ id: number; username: string; text: string }[]>([]);
+  const autoJoinHandledRef = useRef<string | null>(null);
 
   const [searchingQueue, setSearchingQueue] = useState(false);
   const [queueCount, setQueueCount] = useState(1);
@@ -271,6 +284,14 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
             if (b && BIOMES[b]) {
               setActiveRoom((prev) => (prev ? { ...prev, biome: b } : prev));
             }
+          } else if (ev.event_type === 'lobby_chat') {
+            const p = ev.payload as { username?: string; text?: string };
+            if (p?.text) {
+              setChatFeed((prev) => [
+                ...prev.slice(-2),
+                { id: ev.id || Date.now(), username: p.username || 'Joueur', text: p.text || '' },
+              ]);
+            }
           } else if (ev.event_type === 'duel_start') {
             const p = ev.payload as {
               roomCode: string;
@@ -337,9 +358,9 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
     attachRoomSse(room.code, true);
   };
 
-  const handleJoinRoom = async () => {
+  const handleJoinRoom = useCallback(async (codeOverride?: string) => {
     if (busyAction) return;
-    const clean = joinCodeInput.trim().toUpperCase();
+    const clean = (codeOverride ?? joinCodeInput).trim().toUpperCase();
     if (clean.length !== 6) {
       showToast(
         lang === 'fr' ? 'Entrez un code de 6 caractères.' : 'Enter a 6-character room code.'
@@ -348,6 +369,7 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
     }
     closeQueueSse(true);
     closeRoomSse(false);
+    setChatFeed([]);
     setBusyAction(true);
     const res = await pvpRoomApi<{
       ok: boolean;
@@ -385,7 +407,15 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
       countdown: null,
     });
     attachRoomSse(room.code, isHost);
-  };
+  }, [attachRoomSse, busyAction, closeQueueSse, closeRoomSse, joinCodeInput, lang, myFighter, myPeerId, showToast]);
+
+  useEffect(() => {
+    if (!autoJoinCode || autoJoinHandledRef.current === autoJoinCode) return;
+    autoJoinHandledRef.current = autoJoinCode;
+    setJoinCodeInput(autoJoinCode);
+    void handleJoinRoom(autoJoinCode);
+    onConsumeAutoJoin?.();
+  }, [autoJoinCode, handleJoinRoom, onConsumeAutoJoin]);
 
   const handleChangeRoomBiome = async (biome: BiomeId) => {
     if (!activeRoom || !activeRoom.isHost || activeRoom.status === 'countdown') return;
@@ -436,6 +466,30 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
     } catch {
       showToast(activeRoom.code);
     }
+  };
+
+  const handleCopyInviteLink = async () => {
+    if (!activeRoom) return;
+    const url = `${window.location.origin}/?pvp=${activeRoom.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      showToast(lang === 'fr' ? 'Lien d’invitation copié !' : 'Invite link copied!');
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      showToast(url);
+    }
+  };
+
+  const handleQuickChat = async (text: string) => {
+    if (!activeRoom) return;
+    await pvpRoomApi({
+      action: 'event',
+      code: activeRoom.code,
+      peerId: myPeerId,
+      eventType: 'lobby_chat',
+      payload: { username: myFighter.username, text },
+    });
   };
 
   const handleStartMatchmaking = async () => {
@@ -633,7 +687,18 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  {lang === 'fr' ? 'Copier le code' : 'Copy Code'}
+                  {lang === 'fr' ? 'Code' : 'Code'}
+                </button>
+                <button
+                  onClick={() => void handleCopyInviteLink()}
+                  className="rpg-btn-gold inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
+                >
+                  {copiedLink ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5" />
+                  )}
+                  {lang === 'fr' ? 'Lien ami' : 'Invite link'}
                 </button>
               </div>
             </div>
@@ -774,6 +839,37 @@ export function PvpLobbyView({ embedded, onStartMatch, onOpenAuth }: PvpLobbyVie
                   : lang === 'fr'
                   ? 'L’hôte va lancer le duel...'
                   : 'Waiting for host to launch...'}
+              </div>
+            )}
+          </div>
+
+          {/* Quick Reactions Bar */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#ebe2d0]/10 pt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(lang === 'fr'
+                ? ['Prêt !', 'Bonne chance !', 'GG !', 'Encore une !']
+                : ['Ready!', 'Good luck!', 'GG!', 'One more!']
+              ).map((phrase) => (
+                <button
+                  key={phrase}
+                  onClick={() => void handleQuickChat(phrase)}
+                  className="rpg-btn-ghost px-2.5 py-1 text-[10px] font-semibold"
+                >
+                  {phrase}
+                </button>
+              ))}
+            </div>
+            {chatFeed.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#efe9dc]">
+                <MessageSquare className="h-3 w-3 text-[#d9a441]" />
+                {chatFeed.map((m) => (
+                  <span
+                    key={m.id}
+                    className="rounded-[3px] border border-[#d9a441]/25 bg-[#121017] px-2 py-0.5 text-[10px]"
+                  >
+                    <strong className="text-[#f0c869]">{m.username} :</strong> {m.text}
+                  </span>
+                ))}
               </div>
             )}
           </div>

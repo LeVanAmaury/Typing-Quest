@@ -24,6 +24,12 @@ import { useGameStore } from '../../hooks/useGameStore';
 import { coopRoomApi, openCoopSse } from '../../lib/coopSse';
 import { createSeededRng } from '../../lib/seededRandom';
 import { soundEngine } from '../../lib/sound';
+import {
+  matchesExact,
+  matchesPrefix,
+  pickNonCollidingWord,
+  recordMissedChar,
+} from '../../lib/typing';
 import type {
   CoopMatchConfig,
   CoopPlayerState,
@@ -58,6 +64,7 @@ interface FloatingDmg {
 interface CoopCombatViewProps {
   config: CoopMatchConfig;
   onExit: () => void;
+  onRematchRoom?: (roomCode: string) => void;
 }
 
 const SLOT_POSITIONS = [
@@ -70,8 +77,8 @@ const SLOT_POSITIONS = [
 
 const RAID_DURATION_SEC = 240;
 
-export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
-  const { recordCoopResult } = useGameStore();
+export function CoopCombatView({ config, onExit, onRematchRoom }: CoopCombatViewProps) {
+  const { recordCoopResult, forgiveAccents } = useGameStore();
   const lang = config.lang;
   const bossDef = ENEMIES[config.bossId] || ENEMIES.obsidian_dragon;
   const biome = BIOMES[bossDef.biome] || BIOMES.citadel;
@@ -421,11 +428,9 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
       let text: string;
       if (isHeal) text = lang === 'fr' ? 'soin' : 'heal';
       else if (isSpell) {
-        const list = SPELL_WORDS[lang];
-        text = list[Math.floor(Math.random() * list.length)];
+        text = pickNonCollidingWord(SPELL_WORDS[lang], prev, forgiveAccents);
       } else {
-        text = wordStream[cursorRef.current % wordStream.length];
-        cursorRef.current += 1;
+        text = pickNonCollidingWord(wordStream, prev, forgiveAccents, cursorRef);
       }
 
       return [
@@ -448,6 +453,7 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
     diffDef.enragedTimerMs,
     diffDef.maxWords,
     diffDef.timerMs,
+    forgiveAccents,
     lang,
     meInitial?.maxHp,
     myKit.maxHp,
@@ -645,8 +651,8 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
       }
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        const match = wordsOnScreen.find(
-          (w) => w.text.toLowerCase() === typed.trim().toLowerCase()
+        const match = wordsOnScreen.find((w) =>
+          matchesExact(w.text, typed.trim(), forgiveAccents)
         );
         if (match) completeWord(match);
         return;
@@ -657,9 +663,9 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
         let targetChip = lockedWordId
           ? wordsOnScreen.find((w) => w.id === lockedWordId)
           : undefined;
-        if (!targetChip || !targetChip.text.toLowerCase().startsWith(candidateStr.toLowerCase())) {
+        if (!targetChip || !matchesPrefix(targetChip.text, candidateStr, forgiveAccents)) {
           targetChip = wordsOnScreen.find((w) =>
-            w.text.toLowerCase().startsWith(candidateStr.toLowerCase())
+            matchesPrefix(w.text, candidateStr, forgiveAccents)
           );
         }
         if (targetChip) {
@@ -667,11 +673,14 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
           setTyped(candidateStr);
           correctKeysRef.current += 1;
           soundEngine.playKeystroke(comboRef.current);
-          if (candidateStr.toLowerCase() === targetChip.text.toLowerCase()) {
+          if (matchesExact(targetChip.text, candidateStr, forgiveAccents)) {
             completeWord(targetChip);
           }
         } else {
+          const cur = lockedWordId ? wordsOnScreen.find((w) => w.id === lockedWordId) : undefined;
+          if (cur) recordMissedChar(cur.text[typed.length]);
           soundEngine.playError();
+          if (comboRef.current >= 5) soundEngine.playComboBreak();
           setCombo(0);
           comboRef.current = 0;
         }
@@ -679,7 +688,7 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [castClassSpell, completeWord, lockedWordId, spellCharge, summary, typed, wordsOnScreen]);
+  }, [castClassSpell, completeWord, forgiveAccents, lockedWordId, spellCharge, summary, typed, wordsOnScreen]);
 
   const handleLeave = () => {
     if (!endedRef.current) {
@@ -1013,12 +1022,28 @@ export function CoopCombatView({ config, onExit }: CoopCombatViewProps) {
               </div>
             )}
 
-            <button
-              onClick={onExit}
-              className="rpg-btn-gold mt-5 w-full py-2.5 text-xs font-bold tracking-wider uppercase"
-            >
-              {lang === 'fr' ? 'Retour aux Raids Co-op' : 'Back to Co-op Raids'}
-            </button>
+            <div className="mt-5 flex gap-3">
+              <button
+                onClick={onExit}
+                className="rpg-btn-ghost flex-1 py-2.5 text-xs font-semibold"
+              >
+                {lang === 'fr' ? 'Raids Co-op' : 'Co-op Raids'}
+              </button>
+              {onRematchRoom && (
+                <button
+                  onClick={() => {
+                    void coopRoomApi({
+                      action: 'rematch',
+                      code: config.roomCode,
+                      peerId: config.myPeerId,
+                    }).then(() => onRematchRoom(config.roomCode));
+                  }}
+                  className="rpg-btn-gold flex-1 py-2.5 text-xs font-bold tracking-wider uppercase"
+                >
+                  {lang === 'fr' ? 'Rejouer ensemble' : 'Rematch Together'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

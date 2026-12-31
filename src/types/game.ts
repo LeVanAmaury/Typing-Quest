@@ -565,7 +565,8 @@ export interface CoopEventRow {
     | 'team_buff'
     | 'player_state'
     | 'player_revive'
-    | 'raid_end';
+    | 'raid_end'
+    | 'lobby_chat';
   payload: Record<string, unknown>;
   created_at?: string;
 }
@@ -667,4 +668,28 @@ export interface ProgressionUnlocks {
   unlockedBosses: Record<EnemyId, boolean>;
   clearedBiomesCount: number;
   bossesDefeatedCount: number;
+}
+
+export type ConsumableId = 'elixir_heal' | 'scroll_freeze' | 'talisman_loot';
+
+export interface ConsumableDef {
+  id: ConsumableId;
+  name: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  costGold: number;
+  costInk: number;
+  hotkey?: string;
+  color: string;
+}
+
+export type ConsumableInventory = Record<ConsumableId, number>;
+
+export type BossMechanicTag = 'armor' | 'formula' | 'ember' | 'frost' | 'corrupt';
+
+export interface BossMechanicDef {
+  tag: BossMechanicTag;
+  name: Record<Lang, string>;
+  badge: Record<Lang, string>;
+  desc: Record<Lang, string>;
+  color: string;
 }

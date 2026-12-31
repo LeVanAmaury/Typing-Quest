@@ -30,6 +30,7 @@ const ALLOWED_CLIENT_EVENTS = new Set([
   'duel_hp',
   'duel_ko',
   'duel_forfeit',
+  'lobby_chat',
 ]);
 
 export async function POST(request: Request) {
@@ -264,6 +265,35 @@ export async function POST(request: Request) {
         });
       }
       return json({ ok: true, id: ev.data?.[0]?.id ?? 0 });
+    }
+
+    if (action === 'rematch') {
+      const code = cleanCode(body.code);
+      const peerId = cleanPeerId(body.peerId);
+      if (code.length !== 6 || peerId.length < 4) {
+        return json({ ok: false, error: 'INVALID_REQUEST' }, 400);
+      }
+      const fetchRes = await sbFetch<PvpRoomRow[]>(
+        `pvp_rooms?code=eq.${encodeURIComponent(code)}&select=*`
+      );
+      const room = fetchRes.data?.[0];
+      if (!room) {
+        return json({ ok: false, error: 'ROOM_NOT_FOUND' }, 404);
+      }
+      if (room.status === 'waiting') {
+        return json({ ok: true, room });
+      }
+      const seed = generateSeed();
+      const upd = await sbFetch<PvpRoomRow[]>(`pvp_rooms?code=eq.${encodeURIComponent(code)}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: JSON.stringify({
+          status: 'waiting',
+          seed,
+          updated_at: nowIso,
+        }),
+      });
+      return json({ ok: true, room: upd.data?.[0] ?? { ...room, status: 'waiting', seed } });
     }
 
     if (action === 'leave') {

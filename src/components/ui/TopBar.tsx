@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Coins,
@@ -7,6 +8,7 @@ import {
   Home,
   Keyboard,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   User as UserIcon,
   Volume2,
@@ -42,9 +44,26 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
     canClaimWorldBossBounty,
     canClaimMainQuest,
     claimableAchievementsCount,
+    forgiveAccents,
+    toggleForgiveAccents,
+    soundVolume,
+    setSoundVolume,
     setLang,
     toggleSound,
   } = useGameStore();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    return () => window.removeEventListener('mousedown', onOutside);
+  }, [settingsOpen]);
   const lang = profile.preferred_lang;
   const t = UI_TEXT[lang];
   const xpNeeded = getXpForNextLevel(profile.level);
@@ -182,18 +201,83 @@ export function TopBar({ activeView, onNavigate, onOpenAuth }: TopBarProps) {
               </span>
             </div>
 
-            <button
-              onClick={() => void toggleSound()}
-              className="rpg-btn-ghost flex h-8 w-8 items-center justify-center"
-              title="Audio"
-              aria-label="Audio"
-            >
-              {profile.sound_enabled ? (
-                <Volume2 className="h-3.5 w-3.5 text-[#efe9dc]" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5 text-[#9d95a8]" />
+            <div ref={settingsRef} className="relative">
+              <button
+                onClick={() => setSettingsOpen((v) => !v)}
+                className={`rpg-btn-ghost flex h-8 w-8 items-center justify-center ${
+                  settingsOpen ? 'border-[#f0c869] text-[#f0c869]' : ''
+                }`}
+                title={lang === 'fr' ? 'Options & Audio' : 'Options & Audio'}
+                aria-label={lang === 'fr' ? 'Options & Audio' : 'Options & Audio'}
+              >
+                {profile.sound_enabled ? (
+                  <Volume2 className="h-3.5 w-3.5 text-[#efe9dc]" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-[#9d95a8]" />
+                )}
+              </button>
+
+              {settingsOpen && (
+                <div className="rpg-frame animate-pop-in absolute top-10 right-0 z-50 w-64 space-y-3 p-3.5 shadow-2xl">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.18em] text-[#d9a441] uppercase">
+                    <SlidersHorizontal className="h-3 w-3" />
+                    {lang === 'fr' ? 'Audio & Frappe' : 'Audio & Typing'}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <button
+                        onClick={() => void toggleSound()}
+                        className="inline-flex items-center gap-1.5 font-semibold text-[#efe9dc] hover:text-[#f0c869]"
+                      >
+                        {profile.sound_enabled ? (
+                          <Volume2 className="h-3.5 w-3.5 text-[#5bc496]" />
+                        ) : (
+                          <VolumeX className="h-3.5 w-3.5 text-[#e06c75]" />
+                        )}
+                        {profile.sound_enabled
+                          ? lang === 'fr'
+                            ? 'Son actif'
+                            : 'Sound ON'
+                          : lang === 'fr'
+                          ? 'Son coupé'
+                          : 'Sound OFF'}
+                      </button>
+                      <span className="font-mono-game text-[10px] text-[#f0c869]">
+                        {Math.round(soundVolume * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(soundVolume * 100)}
+                      onChange={(e) => setSoundVolume(Number(e.target.value) / 100)}
+                      className="h-1.5 w-full cursor-pointer accent-[#d9a441]"
+                    />
+                  </div>
+
+                  <div className="rpg-divider" />
+
+                  <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px]">
+                    <div>
+                      <div className="font-semibold text-[#efe9dc]">
+                        {lang === 'fr' ? 'Tolérer les accents' : 'Forgive accents'}
+                      </div>
+                      <div className="text-[10px] text-[#9d95a8]">
+                        {lang === 'fr' ? 'e valide é/è/ê · oe = œ' : 'e matches é/è/ê · oe = œ'}
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={forgiveAccents}
+                      onChange={toggleForgiveAccents}
+                      className="h-4 w-4 cursor-pointer accent-[#d9a441]"
+                    />
+                  </label>
+                </div>
               )}
-            </button>
+            </div>
 
             <button
               onClick={() => void setLang(lang === 'fr' ? 'en' : 'fr')}
